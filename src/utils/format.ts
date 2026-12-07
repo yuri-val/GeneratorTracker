@@ -9,8 +9,34 @@ export const NBSP = ' ';
 const locale = (lang: string) => (lang === 'uk' ? 'uk-UA' : 'en-US');
 const isUk = (lang: string) => lang === 'uk';
 
-export const fmtNumber = (value: number, lang: string, digits = 1) =>
-  new Intl.NumberFormat(locale(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+// Intl formatters are built once per locale + options and reused (S-36): on Android Hermes every
+// `new Intl.*` goes through JNI to java.text, and lists formatting each row froze slower phones.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function numberFormat(lang: string, digits: number) {
+  const key = `${locale(lang)}|${digits}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    numberFormats.set(key, format);
+  }
+  return format;
+}
+
+function dateFormat(lang: string, kind: 'time' | 'shortDate') {
+  const key = `${locale(lang)}|${kind}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    const options: Intl.DateTimeFormatOptions =
+      kind === 'time' ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' };
+    format = new Intl.DateTimeFormat(locale(lang), options);
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
+export const fmtNumber = (value: number, lang: string, digits = 1) => numberFormat(lang, digits).format(value);
 
 /** Litres without the unit, e.g. "2,4" / "2.4". */
 export const fmtLitresValue = (value: number, lang: string) => fmtNumber(value, lang, 1);
@@ -58,8 +84,7 @@ export function fmtClock(ms: number) {
 }
 
 /** Time of day: "22:59" (uk) / "10:59 PM" (en). */
-export const fmtTime = (date: Date, lang: string) =>
-  new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit' }).format(date);
+export const fmtTime = (date: Date, lang: string) => dateFormat(lang, 'time').format(date);
 
 /** A stored 'HH:mm' as a localised time of day. */
 export const fmtClockTime = (hhmm: string, lang: string) => {
@@ -72,7 +97,7 @@ export const fmtClockTime = (hhmm: string, lang: string) => {
 /** Short date: "4 жовт." / "Oct 4". Accepts a Date or a local 'YYYY-MM-DD'. */
 export const fmtShortDate = (date: Date | string, lang: string) => {
   const d = typeof date === 'string' ? new Date(`${date}T12:00`) : date;
-  return new Intl.DateTimeFormat(locale(lang), { day: 'numeric', month: 'short' }).format(d);
+  return dateFormat(lang, 'shortDate').format(d);
 };
 
 /**

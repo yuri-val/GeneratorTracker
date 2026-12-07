@@ -62,9 +62,9 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const anyRunning = !!raw?.s.some(s => s.isActive);
-  const ownRunning = !!raw?.s.some(s => s.isActive && s.generatorId === generatorId);
-  // The clock ticks every second only while this generator runs; the live bar needs a minute tick.
-  const now = useNow(ownRunning ? 1000 : 60_000, anyRunning);
+  // A minute tick for the screen (engine hours, fuel, maintenance, live bar); only <LiveClock> ticks every
+  // second, so the record list is not rebuilt each second while a generator runs (S-36).
+  const now = useNow(60_000, anyRunning);
   const { start, stop } = useSessionActions(reload);
   const { lite, entitlements } = useEntitlements();
 
@@ -166,9 +166,7 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
           {sinceAfter}
         </GtText>
       </View>
-      <GtText variant="timerDetail" color={gt.runText} testID="session-clock" accessibilityRole="timer">
-        {fmtClock(elapsedMs)}
-      </GtText>
+      <LiveClock session={running} />
       {fuel && (
         <View style={styles.columns}>
           <View style={styles.flex}>
@@ -499,6 +497,17 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
         onConfirm={confirmDelete}
       />
     </View>
+  );
+}
+
+/** The running session's clock with seconds; it ticks on its own so the rest of the screen stays still. */
+function LiveClock({ session }: { session: WorkSession }) {
+  const { gt } = useAppTheme();
+  const now = useNow(1000);
+  return (
+    <GtText variant="timerDetail" color={gt.runText} testID="session-clock" accessibilityRole="timer">
+      {fmtClock(sessionElapsedMs(session, now))}
+    </GtText>
   );
 }
 

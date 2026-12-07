@@ -23,6 +23,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useSync } from '../../hooks/useSync';
 import { EmailAuthForm, useEmailAuth } from '../../components/EmailAuthForm';
 import { NativeForm, type FormSection } from '../../components/form/NativeForm';
+import { KeyboardAvoidingForm } from '../../components/form/KeyboardAvoidingForm';
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
 import { deleteAccount, AccountDeletionError } from '../../services/accountDeletion';
 import { useAppTheme } from '../../theme/useAppTheme';
@@ -295,259 +296,261 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.gt.bg }]}>
-      <ScrollView
-        contentContainerStyle={[styles.content, contentColumn, { paddingBottom: tabBarOverlap + 16 }]}
-      >
-        <PageHeader title={t('settings.title')} summary={t('settings.appName') + ' ' + APP_VERSION} />
-        <AdBanner />
-        <Animated.View entering={FadeInDown.delay(0).springify()}>
-          <List.Section>
-            <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.account')}</List.Subheader>
-
-            {!user ? (
-              <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>
-                  {t('settings.syncDescription')}
-                </Text>
-
-                <EmailAuthForm
-                  onSignIn={handleEmailSignIn}
-                  onSignUp={handleEmailSignUp}
-                />
-
-                {/* Google: native on Android, browser on web, not on iOS (guideline 4.8). Anonymous sign-in
-                    stays hidden on Android (docs/STABILIZATION_PLAN.md S-14). */}
-                {(googleAvailable || Platform.OS !== 'android') && (
-                  <>
-                    <View style={styles.divider}>
-                      <Divider style={styles.dividerLine} />
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, paddingHorizontal: 12 }}>
-                        {t('common.or')}
-                      </Text>
-                      <Divider style={styles.dividerLine} />
-                    </View>
-
-                    {googleAvailable && (
-                      <Button
-                        mode="elevated"
-                        icon="google"
-                        onPress={() => promptAsync()}
-                        disabled={!request || signingIn}
-                        loading={signingIn}
-                        style={styles.authButton}
-                        contentStyle={styles.authButtonContent}
-                      >
-                        {t('settings.signInWithGoogle')}
-                      </Button>
-                    )}
-
-                    {Platform.OS !== 'android' && (
-                      <Button
-                        mode="outlined"
-                        icon="incognito"
-                        onPress={handleAnonymousSignIn}
-                        disabled={signingIn}
-                        style={styles.authButton}
-                        contentStyle={styles.authButtonContent}
-                      >
-                        {t('settings.signInAnonymously')}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </Surface>
-            ) : (
-              <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
-                <Card mode="contained" style={{ backgroundColor: 'transparent' }}>
-                  <Card.Title
-                    title={user.email || t('settings.anonymousUser')}
-                    subtitle={user.displayName || undefined}
-                    titleVariant="titleMedium"
-                    left={(props) => (
-                      <Avatar.Text
-                        {...props}
-                        label={(user.email?.[0] || 'A').toUpperCase()}
-                        style={{ backgroundColor: theme.colors.primary }}
-                        color={theme.colors.onPrimary}
-                      />
-                    )}
-                  />
-                </Card>
-
-                <Button
-                  mode="outlined"
-                  icon="logout"
-                  onPress={handleSignOut}
-                  style={styles.authButton}
-                  contentStyle={styles.authButtonContent}
-                  testID="sign-out"
-                >
-                  {t('settings.signOut')}
-                </Button>
-                <Button
-                  mode="text"
-                  textColor={theme.colors.error}
-                  icon="account-remove"
-                  onPress={handleDeleteAccount}
-                  disabled={deleting}
-                  style={styles.authButton}
-                  testID="delete-account"
-                >
-                  {t('settings.deleteAccount')}
-                </Button>
-              </Surface>
-            )}
-          </List.Section>
-        </Animated.View>
-
-        {user && (
-          <Animated.View entering={FadeInDown.delay(100).springify()}>
+      <KeyboardAvoidingForm>
+        <ScrollView
+          contentContainerStyle={[styles.content, contentColumn, { paddingBottom: tabBarOverlap + 16 }]}
+        >
+          <PageHeader title={t('settings.title')} summary={t('settings.appName') + ' ' + APP_VERSION} />
+          <AdBanner />
+          <Animated.View entering={FadeInDown.delay(0).springify()}>
             <List.Section>
-              <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.sync')}</List.Subheader>
-              <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
-                <List.Item
-                  title={t('settings.status')}
-                  description={getSyncText()}
-                  left={(props) => (
-                    <List.Icon {...props} icon={getSyncIcon()} color={getSyncColor()} />
+              <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.account')}</List.Subheader>
+
+              {!user ? (
+                <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}>
+                    {t('settings.syncDescription')}
+                  </Text>
+
+                  <EmailAuthForm
+                    onSignIn={handleEmailSignIn}
+                    onSignUp={handleEmailSignUp}
+                  />
+
+                  {/* Google: native on Android, browser on web, not on iOS (guideline 4.8). Anonymous sign-in
+                      stays hidden on Android (docs/STABILIZATION_PLAN.md S-14). */}
+                  {(googleAvailable || Platform.OS !== 'android') && (
+                    <>
+                      <View style={styles.divider}>
+                        <Divider style={styles.dividerLine} />
+                        <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, paddingHorizontal: 12 }}>
+                          {t('common.or')}
+                        </Text>
+                        <Divider style={styles.dividerLine} />
+                      </View>
+
+                      {googleAvailable && (
+                        <Button
+                          mode="elevated"
+                          icon="google"
+                          onPress={() => promptAsync()}
+                          disabled={!request || signingIn}
+                          loading={signingIn}
+                          style={styles.authButton}
+                          contentStyle={styles.authButtonContent}
+                        >
+                          {t('settings.signInWithGoogle')}
+                        </Button>
+                      )}
+
+                      {Platform.OS !== 'android' && (
+                        <Button
+                          mode="outlined"
+                          icon="incognito"
+                          onPress={handleAnonymousSignIn}
+                          disabled={signingIn}
+                          style={styles.authButton}
+                          contentStyle={styles.authButtonContent}
+                        >
+                          {t('settings.signInAnonymously')}
+                        </Button>
+                      )}
+                    </>
                   )}
-                />
-                {pendingCount > 0 && (
+                </Surface>
+              ) : (
+                <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
+                  <Card mode="contained" style={{ backgroundColor: 'transparent' }}>
+                    <Card.Title
+                      title={user.email || t('settings.anonymousUser')}
+                      subtitle={user.displayName || undefined}
+                      titleVariant="titleMedium"
+                      left={(props) => (
+                        <Avatar.Text
+                          {...props}
+                          label={(user.email?.[0] || 'A').toUpperCase()}
+                          style={{ backgroundColor: theme.colors.primary }}
+                          color={theme.colors.onPrimary}
+                        />
+                      )}
+                    />
+                  </Card>
+
+                  <Button
+                    mode="outlined"
+                    icon="logout"
+                    onPress={handleSignOut}
+                    style={styles.authButton}
+                    contentStyle={styles.authButtonContent}
+                    testID="sign-out"
+                  >
+                    {t('settings.signOut')}
+                  </Button>
+                  <Button
+                    mode="text"
+                    textColor={theme.colors.error}
+                    icon="account-remove"
+                    onPress={handleDeleteAccount}
+                    disabled={deleting}
+                    style={styles.authButton}
+                    testID="delete-account"
+                  >
+                    {t('settings.deleteAccount')}
+                  </Button>
+                </Surface>
+              )}
+            </List.Section>
+          </Animated.View>
+
+          {user && (
+            <Animated.View entering={FadeInDown.delay(100).springify()}>
+              <List.Section>
+                <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.sync')}</List.Subheader>
+                <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
                   <List.Item
-                    title={t('settings.pendingChanges')}
-                    description={t('settings.itemsWaitingSync', { count: pendingCount })}
-                    left={(props) => <List.Icon {...props} icon="cloud-upload" />}
-                    right={() => (
-                      <Badge style={{ backgroundColor: theme.colors.primary, alignSelf: 'center' }}>
-                        {pendingCount}
-                      </Badge>
+                    title={t('settings.status')}
+                    description={getSyncText()}
+                    left={(props) => (
+                      <List.Icon {...props} icon={getSyncIcon()} color={getSyncColor()} />
                     )}
                   />
-                )}
-                <Button
-                  mode="contained"
-                  icon="sync"
-                  onPress={handleManualSync}
-                  loading={syncStatus === 'syncing'}
-                  disabled={syncStatus === 'syncing'}
-                  style={{ marginTop: 8 }}
-                  contentStyle={styles.authButtonContent}
-                  testID="sync-now"
-                >
-                  {t('settings.syncNow')}
-                </Button>
+                  {pendingCount > 0 && (
+                    <List.Item
+                      title={t('settings.pendingChanges')}
+                      description={t('settings.itemsWaitingSync', { count: pendingCount })}
+                      left={(props) => <List.Icon {...props} icon="cloud-upload" />}
+                      right={() => (
+                        <Badge style={{ backgroundColor: theme.colors.primary, alignSelf: 'center' }}>
+                          {pendingCount}
+                        </Badge>
+                      )}
+                    />
+                  )}
+                  <Button
+                    mode="contained"
+                    icon="sync"
+                    onPress={handleManualSync}
+                    loading={syncStatus === 'syncing'}
+                    disabled={syncStatus === 'syncing'}
+                    style={{ marginTop: 8 }}
+                    contentStyle={styles.authButtonContent}
+                    testID="sync-now"
+                  >
+                    {t('settings.syncNow')}
+                  </Button>
+                </Surface>
+              </List.Section>
+            </Animated.View>
+          )}
+
+          <Animated.View entering={FadeInDown.delay(125).springify()}>
+            <List.Section>
+              <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.appearance')}</List.Subheader>
+              <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
+                <Text variant="labelLarge" style={{ marginBottom: 8 }}>
+                  {t('settings.theme')}
+                </Text>
+                <SegmentedButtons
+                  value={themePreference}
+                  onValueChange={value => setThemePreference(value as ThemePreference)}
+                  buttons={inkSegments(themePreference, [
+                    { value: 'system', label: t('settings.themeSystem'), testID: 'theme-system' },
+                    { value: 'light', label: t('settings.themeLight'), testID: 'theme-light' },
+                    { value: 'dark', label: t('settings.themeDark'), testID: 'theme-dark' },
+                  ])}
+                />
+                <Text variant="labelLarge" style={{ marginTop: 16, marginBottom: 8 }}>
+                  {t('settings.fuelUnits')}
+                </Text>
+                <SegmentedButtons
+                  value={fuelUnit}
+                  onValueChange={value => setFuelUnit(value as FuelUnit)}
+                  buttons={inkSegments(fuelUnit, [
+                    { value: 'L', label: t('settings.fuelUnitLitres'), testID: 'fuel-unit-litres' },
+                    { value: 'gal', label: t('settings.fuelUnitGallons'), testID: 'fuel-unit-gallons' },
+                  ])}
+                />
+                <List.Item
+                  title={t('settings.nightRed')}
+                  onPress={() => setNightRedOpen(true)}
+                  right={props => <List.Icon {...props} icon="chevron-right" />}
+                  style={{ marginTop: 8, paddingHorizontal: 0 }}
+                  testID="night-red"
+                />
               </Surface>
             </List.Section>
           </Animated.View>
-        )}
 
-        <Animated.View entering={FadeInDown.delay(125).springify()}>
-          <List.Section>
-            <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.appearance')}</List.Subheader>
-            <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
-              <Text variant="labelLarge" style={{ marginBottom: 8 }}>
-                {t('settings.theme')}
-              </Text>
-              <SegmentedButtons
-                value={themePreference}
-                onValueChange={value => setThemePreference(value as ThemePreference)}
-                buttons={inkSegments(themePreference, [
-                  { value: 'system', label: t('settings.themeSystem'), testID: 'theme-system' },
-                  { value: 'light', label: t('settings.themeLight'), testID: 'theme-light' },
-                  { value: 'dark', label: t('settings.themeDark'), testID: 'theme-dark' },
-                ])}
-              />
-              <Text variant="labelLarge" style={{ marginTop: 16, marginBottom: 8 }}>
-                {t('settings.fuelUnits')}
-              </Text>
-              <SegmentedButtons
-                value={fuelUnit}
-                onValueChange={value => setFuelUnit(value as FuelUnit)}
-                buttons={inkSegments(fuelUnit, [
-                  { value: 'L', label: t('settings.fuelUnitLitres'), testID: 'fuel-unit-litres' },
-                  { value: 'gal', label: t('settings.fuelUnitGallons'), testID: 'fuel-unit-gallons' },
-                ])}
-              />
-              <List.Item
-                title={t('settings.nightRed')}
-                onPress={() => setNightRedOpen(true)}
-                right={props => <List.Icon {...props} icon="chevron-right" />}
-                style={{ marginTop: 8, paddingHorizontal: 0 }}
-                testID="night-red"
-              />
-            </Surface>
-          </List.Section>
-        </Animated.View>
+          {purchases && (
+            <Animated.View entering={FadeInDown.delay(120).springify()}>
+              <List.Section>
+                <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.purchases')}</List.Subheader>
+                <Surface elevation={0} style={[styles.sectionCard, sectionColors, { gap: 12 }]} testID="purchases-section">
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }} testID="purchases-status">
+                    {purchases.status ?? t('settings.purchasesHint')}
+                  </Text>
+                  {!purchases.ownedAll && (
+                    <SquareButton kind="primary" label={t('settings.purchasesOpen')} onPress={purchases.open} height={48} testID="open-upgrade" />
+                  )}
+                  <SquareButton kind="outline" label={t('settings.restorePurchases')} onPress={purchases.restore} disabled={purchases.busy} height={44} testID="restore-purchases-settings" />
+                  {purchases.privacyOptions && (
+                    <List.Item
+                      title={t('settings.privacyOptions')}
+                      onPress={showPrivacyOptions}
+                      right={props => <List.Icon {...props} icon="chevron-right" />}
+                      style={{ paddingHorizontal: 0 }}
+                      testID="ad-privacy-options"
+                    />
+                  )}
+                </Surface>
+              </List.Section>
+            </Animated.View>
+          )}
 
-        {purchases && (
-          <Animated.View entering={FadeInDown.delay(120).springify()}>
+          <Animated.View entering={FadeInDown.delay(150).springify()}>
             <List.Section>
-              <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.purchases')}</List.Subheader>
-              <Surface elevation={0} style={[styles.sectionCard, sectionColors, { gap: 12 }]} testID="purchases-section">
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }} testID="purchases-status">
-                  {purchases.status ?? t('settings.purchasesHint')}
-                </Text>
-                {!purchases.ownedAll && (
-                  <SquareButton kind="primary" label={t('settings.purchasesOpen')} onPress={purchases.open} height={48} testID="open-upgrade" />
-                )}
-                <SquareButton kind="outline" label={t('settings.restorePurchases')} onPress={purchases.restore} disabled={purchases.busy} height={44} testID="restore-purchases-settings" />
-                {purchases.privacyOptions && (
+              <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.language')}</List.Subheader>
+              <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
+                <SegmentedButtons
+                  value={i18n.language.split('-')[0]}
+                  onValueChange={handleLanguageChange}
+                  buttons={inkSegments(i18n.language.split('-')[0], [
+                    { value: 'en', label: t('settings.english'), testID: 'lang-en' },
+                    { value: 'uk', label: t('settings.ukrainian'), testID: 'lang-uk' },
+                  ])}
+                />
+              </Surface>
+            </List.Section>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(200).springify()}>
+            <List.Section>
+              <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.about')}</List.Subheader>
+              <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
+                <List.Item
+                  title={t('settings.appName')}
+                  description={t('settings.version', { version: APP_VERSION })}
+                  left={(props) => <List.Icon {...props} icon="information" />}
+                />
+                {purchases && usingTestAds && (
                   <List.Item
-                    title={t('settings.privacyOptions')}
-                    onPress={showPrivacyOptions}
-                    right={props => <List.Icon {...props} icon="chevron-right" />}
-                    style={{ paddingHorizontal: 0 }}
-                    testID="ad-privacy-options"
+                    title={t('settings.testAdsTitle')}
+                    description={t('settings.testAdsDescription')}
+                    left={(props) => <List.Icon {...props} icon="test-tube" color={appColors.warning} />}
+                  />
+                )}
+                {isUsingFirebaseEmulator && (
+                  <List.Item
+                    title={t('settings.emulatorTitle')}
+                    description={t('settings.emulatorDescription')}
+                    left={(props) => <List.Icon {...props} icon="test-tube" color={appColors.warning} />}
                   />
                 )}
               </Surface>
             </List.Section>
           </Animated.View>
-        )}
-
-        <Animated.View entering={FadeInDown.delay(150).springify()}>
-          <List.Section>
-            <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.language')}</List.Subheader>
-            <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
-              <SegmentedButtons
-                value={i18n.language.split('-')[0]}
-                onValueChange={handleLanguageChange}
-                buttons={inkSegments(i18n.language.split('-')[0], [
-                  { value: 'en', label: t('settings.english'), testID: 'lang-en' },
-                  { value: 'uk', label: t('settings.ukrainian'), testID: 'lang-uk' },
-                ])}
-              />
-            </Surface>
-          </List.Section>
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <List.Section>
-            <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.about')}</List.Subheader>
-            <Surface elevation={0} style={[styles.sectionCard, sectionColors]}>
-              <List.Item
-                title={t('settings.appName')}
-                description={t('settings.version', { version: APP_VERSION })}
-                left={(props) => <List.Icon {...props} icon="information" />}
-              />
-              {purchases && usingTestAds && (
-                <List.Item
-                  title={t('settings.testAdsTitle')}
-                  description={t('settings.testAdsDescription')}
-                  left={(props) => <List.Icon {...props} icon="test-tube" color={appColors.warning} />}
-                />
-              )}
-              {isUsingFirebaseEmulator && (
-                <List.Item
-                  title={t('settings.emulatorTitle')}
-                  description={t('settings.emulatorDescription')}
-                  left={(props) => <List.Icon {...props} icon="test-tube" color={appColors.warning} />}
-                />
-              )}
-            </Surface>
-          </List.Section>
-        </Animated.View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingForm>
       <StatusBarScrim />
       {nightRed}
       <DeleteAccountDialog

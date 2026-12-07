@@ -30,6 +30,24 @@ describe('format', () => {
     expect(fmtShortDate('2026-10-04', 'en')).toBe('Oct 4');
   });
 
+  it('reuses Intl formatters instead of constructing one per call (S-36)', () => {
+    const numberSpy = jest.spyOn(Intl, 'NumberFormat');
+    const dateSpy = jest.spyOn(Intl, 'DateTimeFormat');
+    try {
+      expect(fmtHours(1.234, 'uk', 3)).toBe(`1,234${NBSP}год`);
+      expect(fmtHours(5.678, 'uk', 3)).toBe(`5,678${NBSP}год`);
+      expect(numberSpy.mock.calls.length).toBeLessThanOrEqual(1);
+      expect(fmtShortDate('2026-11-01', 'en')).toBe('Nov 1');
+      expect(fmtShortDate('2026-11-02', 'en')).toBe('Nov 2');
+      expect(fmtTime(new Date(2026, 10, 1, 7, 5), 'uk')).toBe('07:05');
+      expect(fmtTime(new Date(2026, 10, 1, 8, 6), 'uk')).toBe('08:06');
+      expect(dateSpy.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      numberSpy.mockRestore();
+      dateSpy.mockRestore();
+    }
+  });
+
   it('summary with Ukrainian plural rules', () => {
     expect(fmtSummary(1, 1, 'uk')).toBe('1 генератор · 1 працює');
     expect(fmtSummary(3, 2, 'uk')).toBe('3 генератори · 2 працюють');
