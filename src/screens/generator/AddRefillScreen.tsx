@@ -11,6 +11,7 @@ import { getGenerators, getRefills, getWorkSessions, deleteRefill } from '../../
 import { getCurrentTime, parseLocalDate, toLocalDateString } from '../../utils/calculations';
 import { useAppTheme } from '../../theme/useAppTheme';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
+import { KeyboardAvoidingForm } from '../../components/form/KeyboardAvoidingForm';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { AppIcon } from '../../components/AppIcon';
 import { GtText, SquareButton, fontFor, useSnackbar } from '../../components/gt';
@@ -227,206 +228,208 @@ export default function AddRefillScreen({ navigation, route }: Props) {
         leading="close"
         onLeadingPress={() => navigation.goBack()}
       />
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={[styles.content, contentColumn]}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      >
-        {!!subtitle && (
-          <GtText variant="meta" color={gt.textMuted} testID="refill-subtitle">
-            {generator?.name ? `${generator.name} · ` : ''}
-            {subtitle}
-          </GtText>
-        )}
-
-        {running && (
-          <View style={[styles.banner, { borderColor: gt.dangerBorder, backgroundColor: gt.dangerBg }]} testID="refill-running-banner">
-            <GtText variant="body" weight="600" color={gt.dangerTitle}>
-              ▲ {t('refill.runningTitle')}
-            </GtText>
-            <GtText variant="meta" color={gt.dangerBody}>
-              {t('refill.runningBody')}
-            </GtText>
-            <SquareButton kind="stop" glyph="stop" label={t('refill.stopAndRefill')} onPress={handleStopAndRefill} testID="stop-and-refill" />
-          </View>
-        )}
-
-        <View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: formOpacity, gap: space.xl }}>
-          <View style={[styles.stepper, { borderColor: formBorder }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('refill.stepperDecrease')}
-              onPress={() => setAmount((amountValid ? amount : 0) - step)}
-              style={({ pressed }) => [styles.stepButton, { borderRightColor: formBorder }, pressed && { backgroundColor: gt.pressed }]}
-              testID="refill-minus"
-            >
-              <GtText variant="sheetTitle" weight="400" color={formText}>
-                −
-              </GtText>
-            </Pressable>
-            <View style={styles.stepValue}>
-              <TextInput
-                value={amountText.replace('.', lang === 'uk' ? ',' : '.')}
-                onChangeText={v => setAmountText(v.replace(',', '.'))}
-                keyboardType="decimal-pad"
-                selectTextOnFocus
-                accessibilityLabel={t('refill.amountLabel')}
-                testID="input-refill-amount"
-                style={[styles.stepInput, { color: formText, fontFamily: fontFor('500', true) }]}
-                placeholder="0"
-                placeholderTextColor={gt.textFaint}
-              />
-              <GtText variant="body" color={disabled && gt.dark ? gt.disabledText : gt.textMuted}>
-                {ff.unitLabel}
-              </GtText>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('refill.stepperIncrease')}
-              onPress={() => setAmount((amountValid ? amount : 0) + step)}
-              style={({ pressed }) => [styles.stepButton, { borderLeftColor: formBorder, borderLeftWidth: 1.5, borderRightWidth: 0 }, pressed && { backgroundColor: gt.pressed }]}
-              testID="refill-plus"
-            >
-              <GtText variant="sheetTitle" weight="400" color={formText}>
-                +
-              </GtText>
-            </Pressable>
-          </View>
-
-          {disabled && gt.dark && (
-            <GtText variant="caption" color={gt.textFaint}>
-              {t('refill.formDisabledHint')}
+      <KeyboardAvoidingForm>
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={[styles.content, contentColumn]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          {!!subtitle && (
+            <GtText variant="meta" color={gt.textMuted} testID="refill-subtitle">
+              {generator?.name ? `${generator.name} · ` : ''}
+              {subtitle}
             </GtText>
           )}
 
-          {!disabled && presets.length > 0 && (
-            <View style={styles.presets}>
-              {presets.map(p => {
-                const label =
-                  p.key === 'toFull' ? t('refill.presetToFull') : p.key === 'asLastTime' ? t('refill.presetAsLastTime') : t('refill.fixedPreset', { litres: ff.value(p.litres ?? 0), unit: ff.unitLabel });
-                return (
-                  <Pressable
-                    key={p.key}
-                    disabled={!p.enabled}
-                    onPress={() => applyPreset(p)}
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: !p.enabled }}
-                    testID={`refill-preset-${p.key}`}
-                    style={({ pressed }) => [
-                      styles.preset,
-                      { borderColor: p.enabled ? (gt.dark ? gt.ruleStrong : gt.rule) : gt.disabledRule, borderStyle: p.enabled ? 'solid' : 'dashed' },
-                      gt.dark && p.enabled && { backgroundColor: gt.raised },
-                      pressed && { backgroundColor: gt.pressed },
-                    ]}
-                  >
-                    <GtText variant="caption" weight="500" color={p.enabled ? gt.text : gt.textFaint} numberOfLines={2}>
-                      {label}
-                    </GtText>
-                    {p.enabled ? (
-                      p.litres !== undefined && (
-                        <GtText variant="meta" mono color={gt.textMuted}>
-                          {ff.value(p.litres)}{NBSP}{ff.unitLabel}
-                        </GtText>
-                      )
-                    ) : (
-                      <GtText variant="caption" color={gt.textFaint}>
-                        {t('refill.presetTooBig')}
+          {running && (
+            <View style={[styles.banner, { borderColor: gt.dangerBorder, backgroundColor: gt.dangerBg }]} testID="refill-running-banner">
+              <GtText variant="body" weight="600" color={gt.dangerTitle}>
+                ▲ {t('refill.runningTitle')}
+              </GtText>
+              <GtText variant="meta" color={gt.dangerBody}>
+                {t('refill.runningBody')}
+              </GtText>
+              <SquareButton kind="stop" glyph="stop" label={t('refill.stopAndRefill')} onPress={handleStopAndRefill} testID="stop-and-refill" />
+            </View>
+          )}
+
+          <View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: formOpacity, gap: space.xl }}>
+            <View style={[styles.stepper, { borderColor: formBorder }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('refill.stepperDecrease')}
+                onPress={() => setAmount((amountValid ? amount : 0) - step)}
+                style={({ pressed }) => [styles.stepButton, { borderRightColor: formBorder }, pressed && { backgroundColor: gt.pressed }]}
+                testID="refill-minus"
+              >
+                <GtText variant="sheetTitle" weight="400" color={formText}>
+                  −
+                </GtText>
+              </Pressable>
+              <View style={styles.stepValue}>
+                <TextInput
+                  value={amountText.replace('.', lang === 'uk' ? ',' : '.')}
+                  onChangeText={v => setAmountText(v.replace(',', '.'))}
+                  keyboardType="decimal-pad"
+                  selectTextOnFocus
+                  accessibilityLabel={t('refill.amountLabel')}
+                  testID="input-refill-amount"
+                  style={[styles.stepInput, { color: formText, fontFamily: fontFor('500', true) }]}
+                  placeholder="0"
+                  placeholderTextColor={gt.textFaint}
+                />
+                <GtText variant="body" color={disabled && gt.dark ? gt.disabledText : gt.textMuted}>
+                  {ff.unitLabel}
+                </GtText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('refill.stepperIncrease')}
+                onPress={() => setAmount((amountValid ? amount : 0) + step)}
+                style={({ pressed }) => [styles.stepButton, { borderLeftColor: formBorder, borderLeftWidth: 1.5, borderRightWidth: 0 }, pressed && { backgroundColor: gt.pressed }]}
+                testID="refill-plus"
+              >
+                <GtText variant="sheetTitle" weight="400" color={formText}>
+                  +
+                </GtText>
+              </Pressable>
+            </View>
+
+            {disabled && gt.dark && (
+              <GtText variant="caption" color={gt.textFaint}>
+                {t('refill.formDisabledHint')}
+              </GtText>
+            )}
+
+            {!disabled && presets.length > 0 && (
+              <View style={styles.presets}>
+                {presets.map(p => {
+                  const label =
+                    p.key === 'toFull' ? t('refill.presetToFull') : p.key === 'asLastTime' ? t('refill.presetAsLastTime') : t('refill.fixedPreset', { litres: ff.value(p.litres ?? 0), unit: ff.unitLabel });
+                  return (
+                    <Pressable
+                      key={p.key}
+                      disabled={!p.enabled}
+                      onPress={() => applyPreset(p)}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !p.enabled }}
+                      testID={`refill-preset-${p.key}`}
+                      style={({ pressed }) => [
+                        styles.preset,
+                        { borderColor: p.enabled ? (gt.dark ? gt.ruleStrong : gt.rule) : gt.disabledRule, borderStyle: p.enabled ? 'solid' : 'dashed' },
+                        gt.dark && p.enabled && { backgroundColor: gt.raised },
+                        pressed && { backgroundColor: gt.pressed },
+                      ]}
+                    >
+                      <GtText variant="caption" weight="500" color={p.enabled ? gt.text : gt.textFaint} numberOfLines={2}>
+                        {label}
                       </GtText>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-
-          {!disabled && !!tank && (
-            <Pressable
-              onPress={() => setMarkedFull(v => !v)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: markedFull }}
-              aria-checked={markedFull}
-              style={styles.checkRow}
-              testID="refill-marked-full"
-            >
-              <View style={[styles.checkbox, { borderColor: gt.text, backgroundColor: markedFull ? gt.text : 'transparent' }]}>
-                {markedFull && <AppIcon name="check" size={16} color={gt.bg} />}
+                      {p.enabled ? (
+                        p.litres !== undefined && (
+                          <GtText variant="meta" mono color={gt.textMuted}>
+                            {ff.value(p.litres)}{NBSP}{ff.unitLabel}
+                          </GtText>
+                        )
+                      ) : (
+                        <GtText variant="caption" color={gt.textFaint}>
+                          {t('refill.presetTooBig')}
+                        </GtText>
+                      )}
+                    </Pressable>
+                  );
+                })}
               </View>
-              <View style={styles.flex}>
-                <GtText variant="body" weight="500">
-                  {t('refill.markedFull')}
-                </GtText>
-                <GtText variant="caption" color={gt.textMuted}>
-                  {t('refill.markedFullHint', { tank: ff.value(tank), unit: ff.unitLabel })}
+            )}
+
+            {!disabled && !!tank && (
+              <Pressable
+                onPress={() => setMarkedFull(v => !v)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: markedFull }}
+                aria-checked={markedFull}
+                style={styles.checkRow}
+                testID="refill-marked-full"
+              >
+                <View style={[styles.checkbox, { borderColor: gt.text, backgroundColor: markedFull ? gt.text : 'transparent' }]}>
+                  {markedFull && <AppIcon name="check" size={16} color={gt.bg} />}
+                </View>
+                <View style={styles.flex}>
+                  <GtText variant="body" weight="500">
+                    {t('refill.markedFull')}
+                  </GtText>
+                  <GtText variant="caption" color={gt.textMuted}>
+                    {t('refill.markedFullHint', { tank: ff.value(tank), unit: ff.unitLabel })}
+                  </GtText>
+                </View>
+              </Pressable>
+            )}
+
+            {!disabled && preview && (preview.calibrate || preview.over) && (
+              <View style={[styles.message, { backgroundColor: gt.warnBg }]} testID="refill-calibration">
+                <GtText variant="caption" color={gt.warnText}>
+                  {preview.calibrate
+                    ? t('refill.calibrate', { diff: `${preview.correction > 0 ? '+' : '−'}${ff.value(Math.abs(preview.correction))}`, unit: ff.unitLabel })
+                    : t('refill.overFree', { free: ff.value(estimate!.free), unit: ff.unitLabel })}
                 </GtText>
               </View>
-            </Pressable>
-          )}
+            )}
 
-          {!disabled && preview && (preview.calibrate || preview.over) && (
-            <View style={[styles.message, { backgroundColor: gt.warnBg }]} testID="refill-calibration">
-              <GtText variant="caption" color={gt.warnText}>
-                {preview.calibrate
-                  ? t('refill.calibrate', { diff: `${preview.correction > 0 ? '+' : '−'}${ff.value(Math.abs(preview.correction))}`, unit: ff.unitLabel })
-                  : t('refill.overFree', { free: ff.value(estimate!.free), unit: ff.unitLabel })}
-              </GtText>
-            </View>
-          )}
-
-          {!disabled && (
-            <Pressable onPress={() => setShowDatePicker(v => !v)} accessibilityRole="button" testID="refill-date">
-              <GtText variant="meta" color={gt.textMuted}>
-                {preview && preview.after !== null && tank
-                  ? `${t('refill.after', { after: ff.value(preview.after), tank: ff.value(tank), unit: ff.unitLabel })} · `
-                  : null}
-                <GtText variant="meta" weight="500" color={gt.text} style={styles.underline}>
-                  {whenLabel}
+            {!disabled && (
+              <Pressable onPress={() => setShowDatePicker(v => !v)} accessibilityRole="button" testID="refill-date">
+                <GtText variant="meta" color={gt.textMuted}>
+                  {preview && preview.after !== null && tank
+                    ? `${t('refill.after', { after: ff.value(preview.after), tank: ff.value(tank), unit: ff.unitLabel })} · `
+                    : null}
+                  <GtText variant="meta" weight="500" color={gt.text} style={styles.underline}>
+                    {whenLabel}
+                  </GtText>
                 </GtText>
-              </GtText>
-            </Pressable>
-          )}
+              </Pressable>
+            )}
 
-          {showDatePicker && !disabled && (
-            <DateTimePicker
-              value={parseLocalDate(date)}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'inline' : 'default'}
-              maximumDate={new Date()}
-              onChange={onDateChange}
-            />
-          )}
-
-          {!disabled && (
-            <TextInput
-              value={notes}
-              onChangeText={setNotes}
-              placeholder={t('refill.notesPlaceholder')}
-              placeholderTextColor={gt.textFaint}
-              multiline
-              style={[styles.notes, { borderColor: gt.dark ? gt.ruleStrong : gt.rule, color: gt.text, fontFamily: fontFor('400') }]}
-              testID="input-refill-notes"
-            />
-          )}
-
-          {!disabled &&
-            (tankFull ? (
-              <SquareButton kind="outline" label={t('refill.tankFull')} disabled height={56} testID="save-refill" />
-            ) : (
-              <SquareButton
-                kind="primary"
-                height={56}
-                label={amountValid ? t('refill.saveAmount', { litres: fmtNumber(amount, lang), unit: ff.unitLabel }) : t('common.save')}
-                onPress={handleSave}
-                disabled={!loaded || saving}
-                testID="save-refill"
+            {showDatePicker && !disabled && (
+              <DateTimePicker
+                value={parseLocalDate(date)}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                maximumDate={new Date()}
+                onChange={onDateChange}
               />
-            ))}
+            )}
 
-          {isEditing && (
-            <SquareButton kind="outline" label={t('refill.deleteButton')} onPress={() => setShowDeleteDialog(true)} testID="delete-refill" />
-          )}
-        </View>
-      </ScrollView>
+            {!disabled && (
+              <TextInput
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('refill.notesPlaceholder')}
+                placeholderTextColor={gt.textFaint}
+                multiline
+                style={[styles.notes, { borderColor: gt.dark ? gt.ruleStrong : gt.rule, color: gt.text, fontFamily: fontFor('400') }]}
+                testID="input-refill-notes"
+              />
+            )}
+
+            {!disabled &&
+              (tankFull ? (
+                <SquareButton kind="outline" label={t('refill.tankFull')} disabled height={56} testID="save-refill" />
+              ) : (
+                <SquareButton
+                  kind="primary"
+                  height={56}
+                  label={amountValid ? t('refill.saveAmount', { litres: fmtNumber(amount, lang), unit: ff.unitLabel }) : t('common.save')}
+                  onPress={handleSave}
+                  disabled={!loaded || saving}
+                  testID="save-refill"
+                />
+              ))}
+
+            {isEditing && (
+              <SquareButton kind="outline" label={t('refill.deleteButton')} onPress={() => setShowDeleteDialog(true)} testID="delete-refill" />
+            )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingForm>
       <DeleteConfirmDialog
         visible={showDeleteDialog}
         title={t('refill.deleteTitle')}

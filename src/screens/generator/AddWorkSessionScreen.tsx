@@ -14,6 +14,7 @@ import { useAppTheme } from '../../theme/useAppTheme';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { NativeForm, type FormField, type FormSection } from '../../components/form/NativeForm';
+import { KeyboardAvoidingForm } from '../../components/form/KeyboardAvoidingForm';
 import { isIOS } from '../../theme/platform';
 import { contentColumn } from '../../theme/layout';
 
@@ -280,136 +281,138 @@ export default function AddWorkSessionScreen({ navigation, route }: AddWorkSessi
         </Banner>
       )}
 
-      <ScrollView contentContainerStyle={[styles.content, contentColumn]}>
-        <Pressable onPress={() => setShowDatePicker(true)}>
-          <View pointerEvents="none">
-            <TextInput
-              mode="outlined"
-              label={t('workSession.dateLabel')}
-              value={formatDate(date, i18n.language)}
-              placeholder="YYYY-MM-DD"
-              left={<TextInput.Icon icon="calendar" />}
-              style={styles.input}
-              editable={false}
-            />
+      <KeyboardAvoidingForm>
+        <ScrollView contentContainerStyle={[styles.content, contentColumn]}>
+          <Pressable onPress={() => setShowDatePicker(true)}>
+            <View pointerEvents="none">
+              <TextInput
+                mode="outlined"
+                label={t('workSession.dateLabel')}
+                value={formatDate(date, i18n.language)}
+                placeholder="YYYY-MM-DD"
+                left={<TextInput.Icon icon="calendar" />}
+                style={styles.input}
+                editable={false}
+              />
+            </View>
+          </Pressable>
+
+          <View style={styles.timeRow}>
+            <Pressable style={styles.timeInput} onPress={() => setShowStartTimePicker(true)}>
+              <View pointerEvents="none">
+                <TextInput
+                  mode="outlined"
+                  label={t('workSession.startTimeLabel')}
+                  value={formatTime(startTime, i18n.language)}
+                  placeholder="HH:MM"
+                  left={<TextInput.Icon icon="clock-start" />}
+                  editable={false}
+                />
+              </View>
+            </Pressable>
+
+            <Pressable style={styles.timeInput} onPress={() => setShowEndTimePicker(true)}>
+              <View pointerEvents="none">
+                <TextInput
+                  mode="outlined"
+                  label={isActiveSession ? t('workSession.endTimeOptionalLabel') : t('workSession.endTimeLabel')}
+                  value={endTime ? formatTime(endTime, i18n.language) : ''}
+                  placeholder={isActiveSession ? t('workSession.endTimePlaceholderActive') : 'HH:MM'}
+                  left={<TextInput.Icon icon="clock-end" />}
+                  editable={false}
+                />
+              </View>
+            </Pressable>
           </View>
-        </Pressable>
 
-        <View style={styles.timeRow}>
-          <Pressable style={styles.timeInput} onPress={() => setShowStartTimePicker(true)}>
-            <View pointerEvents="none">
-              <TextInput
-                mode="outlined"
-                label={t('workSession.startTimeLabel')}
-                value={formatTime(startTime, i18n.language)}
-                placeholder="HH:MM"
-                left={<TextInput.Icon icon="clock-start" />}
-                editable={false}
-              />
-            </View>
-          </Pressable>
+          {showDatePicker && (
+            <DateTimePicker
+              value={parseLocalDate(date)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              maximumDate={new Date()}
+            />
+          )}
 
-          <Pressable style={styles.timeInput} onPress={() => setShowEndTimePicker(true)}>
-            <View pointerEvents="none">
-              <TextInput
-                mode="outlined"
-                label={isActiveSession ? t('workSession.endTimeOptionalLabel') : t('workSession.endTimeLabel')}
-                value={endTime ? formatTime(endTime, i18n.language) : ''}
-                placeholder={isActiveSession ? t('workSession.endTimePlaceholderActive') : 'HH:MM'}
-                left={<TextInput.Icon icon="clock-end" />}
-                editable={false}
-              />
-            </View>
-          </Pressable>
-        </View>
+          {showStartTimePicker && (
+            <DateTimePicker
+              value={(() => {
+                const [h, m] = startTime.split(':').map(Number);
+                const d = new Date();
+                d.setHours(h, m, 0, 0);
+                return d;
+              })()}
+              mode="time"
+              is24Hour={true}
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onStartTimeChange}
+            />
+          )}
 
-        {showDatePicker && (
-          <DateTimePicker
-            value={parseLocalDate(date)}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={onDateChange}
-            maximumDate={new Date()}
+          {showEndTimePicker && (
+            <DateTimePicker
+              value={(() => {
+                const [h, m] = (endTime || '12:00').split(':').map(Number);
+                const d = new Date();
+                d.setHours(h, m, 0, 0);
+                return d;
+              })()}
+              mode="time"
+              is24Hour={true}
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onEndTimeChange}
+            />
+          )}
+
+          {endTime.trim() && (
+            <Surface elevation={1} style={styles.durationCard}>
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('workSession.durationLabel')}
+              </Text>
+              <Text variant="headlineMedium" style={{ color: theme.colors.primary, fontWeight: '700' }}>
+                {hours > 0 ? `${hours.toFixed(1)} ${t('common.hours')}` : t('workSession.invalidTimeRange')}
+              </Text>
+            </Surface>
+          )}
+
+          {isActiveSession && !endTime.trim() && (
+            <Chip
+              icon="check-circle"
+              style={[styles.activeChip, { backgroundColor: theme.colors.tertiaryContainer }]}
+              textStyle={{ color: theme.colors.onTertiaryContainer }}
+            >
+              {t('workSession.sessionWillRemainActive')}
+            </Chip>
+          )}
+
+          <TextInput
+            mode="outlined"
+            label={t('workSession.notesLabel')}
+            value={notes}
+            onChangeText={setNotes}
+            placeholder={t('workSession.notesPlaceholder')}
+            left={<TextInput.Icon icon="note-text" />}
+            multiline
+            numberOfLines={4}
+            style={styles.input}
           />
-        )}
 
-        {showStartTimePicker && (
-          <DateTimePicker
-            value={(() => {
-              const [h, m] = startTime.split(':').map(Number);
-              const d = new Date();
-              d.setHours(h, m, 0, 0);
-              return d;
-            })()}
-            mode="time"
-            is24Hour={true}
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={onStartTimeChange}
-          />
-        )}
-
-        {showEndTimePicker && (
-          <DateTimePicker
-            value={(() => {
-              const [h, m] = (endTime || '12:00').split(':').map(Number);
-              const d = new Date();
-              d.setHours(h, m, 0, 0);
-              return d;
-            })()}
-            mode="time"
-            is24Hour={true}
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={onEndTimeChange}
-          />
-        )}
-
-        {endTime.trim() && (
-          <Surface elevation={1} style={styles.durationCard}>
-            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('workSession.durationLabel')}
-            </Text>
-            <Text variant="headlineMedium" style={{ color: theme.colors.primary, fontWeight: '700' }}>
-              {hours > 0 ? `${hours.toFixed(1)} ${t('common.hours')}` : t('workSession.invalidTimeRange')}
-            </Text>
-          </Surface>
-        )}
-
-        {isActiveSession && !endTime.trim() && (
-          <Chip
-            icon="check-circle"
-            style={[styles.activeChip, { backgroundColor: theme.colors.tertiaryContainer }]}
-            textStyle={{ color: theme.colors.onTertiaryContainer }}
-          >
-            {t('workSession.sessionWillRemainActive')}
-          </Chip>
-        )}
-
-        <TextInput
-          mode="outlined"
-          label={t('workSession.notesLabel')}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder={t('workSession.notesPlaceholder')}
-          left={<TextInput.Icon icon="note-text" />}
-          multiline
-          numberOfLines={4}
-          style={styles.input}
-        />
-
-        {isEditing && (
-          <Button
-            mode="contained"
-            buttonColor={theme.colors.error}
-            textColor={theme.colors.onError}
-            icon="delete"
-            onPress={() => setShowDeleteDialog(true)}
-            style={styles.deleteButton}
-            contentStyle={styles.deleteButtonContent}
-          >
-            {t('workSession.deleteButton')}
-          </Button>
-        )}
-      </ScrollView>
+          {isEditing && (
+            <Button
+              mode="contained"
+              buttonColor={theme.colors.error}
+              textColor={theme.colors.onError}
+              icon="delete"
+              onPress={() => setShowDeleteDialog(true)}
+              style={styles.deleteButton}
+              contentStyle={styles.deleteButtonContent}
+            >
+              {t('workSession.deleteButton')}
+            </Button>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingForm>
 
       {deleteDialog}
     </View>

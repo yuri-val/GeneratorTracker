@@ -19,6 +19,7 @@ import { useAppTheme } from '../../theme/useAppTheme';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { NativeForm, type FormSection } from '../../components/form/NativeForm';
+import { KeyboardAvoidingForm } from '../../components/form/KeyboardAvoidingForm';
 import { isIOS } from '../../theme/platform';
 import { contentColumn } from '../../theme/layout';
 import { canAddMaintenanceTask, useEntitlements } from '../../monetization';
@@ -264,103 +265,105 @@ export default function AddMaintenanceScreen({ navigation, route }: AddMaintenan
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {header}
 
-      <ScrollView contentContainerStyle={[styles.content, contentColumn]}>
-        <TextInput
-          mode="outlined"
-          label={t('maintenance.titleLabel')}
-          value={title}
-          onChangeText={setTitle}
-          placeholder={t('maintenance.titlePlaceholder')}
-          left={<TextInput.Icon icon="wrench" />}
-          testID="input-maintenance-title"
-          style={styles.input}
-        />
-
-        <TextInput
-          mode="outlined"
-          label={t('maintenance.intervalHoursLabel')}
-          value={intervalHours}
-          onChangeText={setIntervalHours}
-          placeholder={t('maintenance.intervalHoursPlaceholder')}
-          keyboardType="decimal-pad"
-          left={<TextInput.Icon icon="clock-outline" />}
-          right={<TextInput.Affix text={t('common.hoursAbbr')} />}
-          testID="input-maintenance-hours"
-          style={styles.input}
-        />
-
-        <TextInput
-          mode="outlined"
-          label={t('maintenance.intervalDaysLabel')}
-          value={intervalDays}
-          onChangeText={setIntervalDays}
-          placeholder={t('maintenance.intervalDaysPlaceholder')}
-          keyboardType="number-pad"
-          left={<TextInput.Icon icon="calendar-range" />}
-          style={styles.input}
-        />
-
-        <Pressable onPress={() => setShowDatePicker(true)}>
-          <View pointerEvents="none">
-            <TextInput
-              mode="outlined"
-              label={t('maintenance.lastServiceDateLabel')}
-              value={formatDate(lastServiceDate, i18n.language)}
-              left={<TextInput.Icon icon="calendar-check" />}
-              style={styles.input}
-              editable={false}
-            />
-          </View>
-        </Pressable>
-
-        {showDatePicker && (
-          <DateTimePicker
-            value={parseLocalDate(lastServiceDate)}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={onDateChange}
-            maximumDate={new Date()}
+      <KeyboardAvoidingForm>
+        <ScrollView contentContainerStyle={[styles.content, contentColumn]}>
+          <TextInput
+            mode="outlined"
+            label={t('maintenance.titleLabel')}
+            value={title}
+            onChangeText={setTitle}
+            placeholder={t('maintenance.titlePlaceholder')}
+            left={<TextInput.Icon icon="wrench" />}
+            testID="input-maintenance-title"
+            style={styles.input}
           />
-        )}
 
-        <TextInput
-          mode="outlined"
-          label={t('maintenance.lastServiceHoursLabel')}
-          value={lastServiceHours}
-          onChangeText={setLastServiceHours}
-          placeholder={t('maintenance.lastServiceHoursPlaceholder')}
-          keyboardType="decimal-pad"
-          left={<TextInput.Icon icon="engine" />}
-          right={<TextInput.Affix text={t('common.hoursAbbr')} />}
-          style={styles.input}
-        />
+          <TextInput
+            mode="outlined"
+            label={t('maintenance.intervalHoursLabel')}
+            value={intervalHours}
+            onChangeText={setIntervalHours}
+            placeholder={t('maintenance.intervalHoursPlaceholder')}
+            keyboardType="decimal-pad"
+            left={<TextInput.Icon icon="clock-outline" />}
+            right={<TextInput.Affix text={t('common.hoursAbbr')} />}
+            testID="input-maintenance-hours"
+            style={styles.input}
+          />
 
-        <TextInput
-          mode="outlined"
-          label={t('workSession.notesLabel')}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder={t('maintenance.notesPlaceholder')}
-          left={<TextInput.Icon icon="note-text" />}
-          multiline
-          numberOfLines={4}
-          style={[styles.input, { marginTop: 8 }]}
-        />
+          <TextInput
+            mode="outlined"
+            label={t('maintenance.intervalDaysLabel')}
+            value={intervalDays}
+            onChangeText={setIntervalDays}
+            placeholder={t('maintenance.intervalDaysPlaceholder')}
+            keyboardType="number-pad"
+            left={<TextInput.Icon icon="calendar-range" />}
+            style={styles.input}
+          />
 
-        {isEditing && (
-          <Button
-            mode="contained"
-            buttonColor={theme.colors.error}
-            textColor={theme.colors.onError}
-            icon="delete"
-            onPress={() => setShowDeleteDialog(true)}
-            style={styles.deleteButton}
-            contentStyle={styles.deleteButtonContent}
-          >
-            {t('maintenance.deleteButton')}
-          </Button>
-        )}
-      </ScrollView>
+          <Pressable onPress={() => setShowDatePicker(true)}>
+            <View pointerEvents="none">
+              <TextInput
+                mode="outlined"
+                label={t('maintenance.lastServiceDateLabel')}
+                value={formatDate(lastServiceDate, i18n.language)}
+                left={<TextInput.Icon icon="calendar-check" />}
+                style={styles.input}
+                editable={false}
+              />
+            </View>
+          </Pressable>
+
+          {showDatePicker && (
+            <DateTimePicker
+              value={parseLocalDate(lastServiceDate)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              maximumDate={new Date()}
+            />
+          )}
+
+          <TextInput
+            mode="outlined"
+            label={t('maintenance.lastServiceHoursLabel')}
+            value={lastServiceHours}
+            onChangeText={setLastServiceHours}
+            placeholder={t('maintenance.lastServiceHoursPlaceholder')}
+            keyboardType="decimal-pad"
+            left={<TextInput.Icon icon="engine" />}
+            right={<TextInput.Affix text={t('common.hoursAbbr')} />}
+            style={styles.input}
+          />
+
+          <TextInput
+            mode="outlined"
+            label={t('workSession.notesLabel')}
+            value={notes}
+            onChangeText={setNotes}
+            placeholder={t('maintenance.notesPlaceholder')}
+            left={<TextInput.Icon icon="note-text" />}
+            multiline
+            numberOfLines={4}
+            style={[styles.input, { marginTop: 8 }]}
+          />
+
+          {isEditing && (
+            <Button
+              mode="contained"
+              buttonColor={theme.colors.error}
+              textColor={theme.colors.onError}
+              icon="delete"
+              onPress={() => setShowDeleteDialog(true)}
+              style={styles.deleteButton}
+              contentStyle={styles.deleteButtonContent}
+            >
+              {t('maintenance.deleteButton')}
+            </Button>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingForm>
 
       {deleteDialog}
     </View>

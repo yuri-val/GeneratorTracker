@@ -13,6 +13,7 @@ import { generateId, formatDate, toLocalDateString, parseLocalDate } from '../..
 import { useAppTheme } from '../../theme/useAppTheme';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { NativeForm } from '../../components/form/NativeForm';
+import { KeyboardAvoidingForm } from '../../components/form/KeyboardAvoidingForm';
 import { isIOS } from '../../theme/platform';
 import { contentColumn } from '../../theme/layout';
 import { useFuelFormat } from '../../contexts/FuelUnitContext';
@@ -191,73 +192,75 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {header}
 
-      <ScrollView contentContainerStyle={[styles.content, contentColumn]}>
-        <TextInput
-          mode="outlined"
-          label={t('generator.nameLabel')}
-          value={name}
-          onChangeText={setName}
-          placeholder={t('generator.namePlaceholder')}
-          left={<TextInput.Icon icon="engine" />}
-          error={submitted && !name.trim()}
-          testID="input-generator-name"
-          style={styles.input}
-        />
-        <HelperText type="error" visible={submitted && !name.trim()}>
-          {t('generator.nameRequired')}
-        </HelperText>
-
-        <TextInput
-          mode="outlined"
-          label={t('generator.modelLabel')}
-          value={model}
-          onChangeText={setModel}
-          placeholder={t('generator.modelPlaceholder')}
-          left={<TextInput.Icon icon="tag" />}
-          style={styles.input}
-          testID="input-generator-model"
-        />
-
-        <Pressable onPress={() => setShowDatePicker(true)}>
-          <View pointerEvents="none">
-            <TextInput
-              mode="outlined"
-              label={t('generator.purchaseDateLabel')}
-              value={formatDate(purchaseDate, i18n.language)}
-              placeholder="YYYY-MM-DD"
-              left={<TextInput.Icon icon="calendar" />}
-              style={styles.input}
-              editable={false}
-            />
-          </View>
-        </Pressable>
-
-        <TextInput
-          mode="outlined"
-          label={t('generator.tankLabel', { unit: fuel.unitLabel })}
-          value={tankText}
-          onChangeText={setTankText}
-          keyboardType="decimal-pad"
-          left={<TextInput.Icon icon="fuel" />}
-          right={<TextInput.Affix text={fuel.unitLabel} />}
-          error={submitted && tankInvalid}
-          style={[styles.input, { marginTop: 4 }]}
-          testID="input-generator-tank"
-        />
-        <HelperText type={submitted && tankInvalid ? 'error' : 'info'} visible>
-          {submitted && tankInvalid ? t('generator.tankInvalid') : t('generator.tankHint')}
-        </HelperText>
-
-        {showDatePicker && (
-          <DateTimePicker
-            value={parseLocalDate(purchaseDate)}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={onDateChange}
-            maximumDate={new Date()}
+      <KeyboardAvoidingForm>
+        <ScrollView contentContainerStyle={[styles.content, contentColumn]}>
+          <TextInput
+            mode="outlined"
+            label={t('generator.nameLabel')}
+            value={name}
+            onChangeText={setName}
+            placeholder={t('generator.namePlaceholder')}
+            left={<TextInput.Icon icon="engine" />}
+            error={submitted && !name.trim()}
+            testID="input-generator-name"
+            style={styles.input}
           />
-        )}
-      </ScrollView>
+          <HelperText type="error" visible={submitted && !name.trim()}>
+            {t('generator.nameRequired')}
+          </HelperText>
+
+          <TextInput
+            mode="outlined"
+            label={t('generator.modelLabel')}
+            value={model}
+            onChangeText={setModel}
+            placeholder={t('generator.modelPlaceholder')}
+            left={<TextInput.Icon icon="tag" />}
+            style={styles.input}
+            testID="input-generator-model"
+          />
+
+          <Pressable onPress={() => setShowDatePicker(true)}>
+            <View pointerEvents="none">
+              <TextInput
+                mode="outlined"
+                label={t('generator.purchaseDateLabel')}
+                value={formatDate(purchaseDate, i18n.language)}
+                placeholder="YYYY-MM-DD"
+                left={<TextInput.Icon icon="calendar" />}
+                style={styles.input}
+                editable={false}
+              />
+            </View>
+          </Pressable>
+
+          <TextInput
+            mode="outlined"
+            label={t('generator.tankLabel', { unit: fuel.unitLabel })}
+            value={tankText}
+            onChangeText={setTankText}
+            keyboardType="decimal-pad"
+            left={<TextInput.Icon icon="fuel" />}
+            right={<TextInput.Affix text={fuel.unitLabel} />}
+            error={submitted && tankInvalid}
+            style={[styles.input, { marginTop: 4 }]}
+            testID="input-generator-tank"
+          />
+          <HelperText type={submitted && tankInvalid ? 'error' : 'info'} visible>
+            {submitted && tankInvalid ? t('generator.tankInvalid') : t('generator.tankHint')}
+          </HelperText>
+
+          {showDatePicker && (
+            <DateTimePicker
+              value={parseLocalDate(purchaseDate)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              maximumDate={new Date()}
+            />
+          )}
+        </ScrollView>
+      </KeyboardAvoidingForm>
     </View>
   );
 }
