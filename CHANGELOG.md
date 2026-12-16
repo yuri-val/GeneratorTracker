@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.1] - 2026-12-07
+
+### Fixed
+- Android: the generator screen no longer freezes slower phones (S-36, reported in a Google Play review from a
+  Moto G7 Plus). Two causes, both fixed: while a generator ran, the whole screen — every row of the record list —
+  re-rendered every second, although only the clock needs that; and every date/number in a row built a new
+  `Intl.NumberFormat`/`Intl.DateTimeFormat`, which is expensive on Android Hermes. Now the screen updates once a minute
+  and only `LiveClock` ticks every second, and `src/utils/format.ts` reuses one formatter per locale and options.
+  Measured on an Android emulator with demo data (60 sessions on the running generator): JS thread 338 → 39 ms per
+  second (28 ms on a production bundle); opening a generator with 40 sessions about 35 % less JS work.
+- Android: the soft keyboard no longer covers form fields (S-37). With edge-to-edge (`edgeToEdgeEnabled`, required for
+  targetSdk 35+) `adjustResize` stopped shrinking the window, so fields under the keyboard could not be scrolled into
+  view. The work session, refill, maintenance and generator forms and Settings (e-mail sign-in) now wrap their
+  scroll view in `KeyboardAvoidingForm` (Android only, `KeyboardAvoidingView` with `behavior="padding"`); the focused
+  field stays above the keyboard. iOS is unchanged.
+
 ## [3.3.0] - 2026-11-17
 
 ### Added
