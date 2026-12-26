@@ -2,7 +2,7 @@
   "expo": {
     "name": "GeneratorTracker",
     "slug": "GeneratorTracker",
-    "version": "3.3.1",
+    "version": "3.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,10 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.yuri-val.generatortracker",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": ["en", "uk"],
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -32,6 +35,10 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "locales": {
+      "en": "./locales/en.json",
+      "uk": "./locales/uk.json"
+    },
     "extra": {
       "eas": {
         "projectId": "26c15560-de76-4f7c-84d9-819ab9db0a5a"
@@ -43,6 +50,7 @@
       "expo-localization",
       "expo-web-browser",
       "./plugins/withPodsDeploymentTarget",
+      ["./plugins/withLocalNotifications", { "icon": "./assets/notification-icon.png", "color": "#171A20" }],
       "expo-secure-store",
       "expo-status-bar",
       [

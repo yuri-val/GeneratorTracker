@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import type { Generator, MaintenanceTask, Refill, WorkSession } from '../models/types';
-import { getGenerators, getMaintenanceTasks, getRefills, getWorkSessions } from '../utils/storage';
-import { calculateGeneratorStats } from '../utils/calculations';
+import type { Generator, MaintenanceTask, Refill, ServiceRecord, WorkSession } from '../models/types';
+import { getGenerators, getMaintenanceTasks, getRefills, getServiceRecords, getWorkSessions } from '../utils/storage';
+import { engineHoursOf } from '../utils/calculations';
 import { averageLph, estimateFuel, type FuelEstimate } from '../utils/fuel';
 import { generatorColor } from '../theme/tokens';
 import { worstTask, type TaskWithStatus } from '../utils/maintenanceView';
@@ -15,7 +15,7 @@ export interface FleetItem {
   sessions: WorkSession[];
   refills: Refill[];
   tasks: MaintenanceTask[];
-  /** Completed engine hours (the running session is added live by the caller). */
+  /** Engine hours without the running session (recorded sessions + the hour-meter offset); the caller adds the live part. */
   engineHours: number;
   lph: number;
   lastSession?: WorkSession;
@@ -37,7 +37,7 @@ export function buildFleet(
     const gTasks = tasks.filter(t => t.generatorId === generator.id);
     const running = gSessions.find(s => s.isActive) ?? null;
     const completed = gSessions.filter(s => !s.isActive);
-    const engineHours = calculateGeneratorStats(completed, []).totalHours;
+    const engineHours = engineHoursOf(generator, completed);
     const activeHours = running ? sessionElapsedMs(running, now) / 3_600_000 : 0;
     const lastSession = [...completed].sort((a, b) => `${b.date}T${b.startTime}`.localeCompare(`${a.date}T${a.startTime}`))[0];
     return {
@@ -60,11 +60,11 @@ export function buildFleet(
 
 /** Loads the fleet on focus and after every start/stop/undo anywhere in the app. */
 export function useFleet() {
-  const [raw, setRaw] = useState<{ g: Generator[]; s: WorkSession[]; r: Refill[]; t: MaintenanceTask[] } | null>(null);
+  const [raw, setRaw] = useState<{ g: Generator[]; s: WorkSession[]; r: Refill[]; t: MaintenanceTask[]; h: ServiceRecord[] } | null>(null);
 
   const reload = useCallback(async () => {
-    const [g, s, r, t] = await Promise.all([getGenerators(), getWorkSessions(), getRefills(), getMaintenanceTasks()]);
-    setRaw({ g, s, r, t });
+    const [g, s, r, t, h] = await Promise.all([getGenerators(), getWorkSessions(), getRefills(), getMaintenanceTasks(), getServiceRecords()]);
+    setRaw({ g, s, r, t, h });
   }, []);
 
   useFocusEffect(

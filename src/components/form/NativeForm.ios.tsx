@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import {
   Host,
   Form,
@@ -58,6 +59,10 @@ const timeToDate = (time: string): Date => {
 const dateToTime = (date: Date): string =>
   `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
 
+type Blurrable = { blur: () => Promise<void> };
+/** The text field of this form that has the keyboard, if any (see the `beforeRemove` handler in NativeForm). */
+const FocusedFieldContext = createContext<React.MutableRefObject<Blurrable | null> | null>(null);
+
 /**
  * A SwiftUI text field bound to React state: typing reports through onChange, and a
  * value changed from outside (e.g. loaded for editing) is pushed into the native state.
@@ -79,6 +84,16 @@ function BoundTextField({
 }) {
   const state = useNativeState(value);
   const lastReported = useRef(value);
+  const fieldRef = useRef<Blurrable | null>(null);
+  const focusedField = useContext(FocusedFieldContext);
+  const setFieldRef = (field: Blurrable | null) => {
+    fieldRef.current = field;
+  };
+  const handleFocusChange = (focused: boolean) => {
+    if (!focusedField) return;
+    if (focused) focusedField.current = fieldRef.current;
+    else if (focusedField.current === fieldRef.current) focusedField.current = null;
+  };
 
   useEffect(() => {
     if (value !== lastReported.current) {
@@ -93,9 +108,9 @@ function BoundTextField({
   };
 
   return secure ? (
-    <SecureField text={state} placeholder={placeholder} onTextChange={handleChange} modifiers={modifiers} />
+    <SecureField ref={setFieldRef} text={state} placeholder={placeholder} onTextChange={handleChange} onFocusChange={handleFocusChange} modifiers={modifiers} />
   ) : (
-    <TextField text={state} placeholder={placeholder} onTextChange={handleChange} modifiers={modifiers} axis={axis} />
+    <TextField ref={setFieldRef} text={state} placeholder={placeholder} onTextChange={handleChange} onFocusChange={handleFocusChange} modifiers={modifiers} axis={axis} />
   );
 }
 
@@ -222,8 +237,27 @@ export function NativeForm({ sections }: { sections: FormSection[] }) {
   // rows a step lighter (light) or the raised surface (dark), and IBM Plex Sans as the text font.
   const rowBackground = gt.dark ? '#121211' : '#FBFAF7';
 
+  // Leaving the screen while a field has the keyboard removes the rows of a SwiftUI list that still
+  // holds the first responder — UIKit asserts and the app crashes (iOS 27). Give the keyboard back
+  // first, then repeat the navigation action.
+  const navigation = useNavigation();
+  const focusedField = useRef<Blurrable | null>(null);
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', event => {
+        const field = focusedField.current;
+        if (!field) return;
+        event.preventDefault();
+        focusedField.current = null;
+        const leave = () => setTimeout(() => navigation.dispatch(event.data.action), 50);
+        field.blur().then(leave, leave);
+      }),
+    [navigation]
+  );
+
   return (
     // Centred readable column on iPad; the page background fills the rest.
+    <FocusedFieldContext.Provider value={focusedField}>
     <View style={{ flex: 1, backgroundColor: gt.bg }}>
       <Host style={[{ flex: 1 }, contentColumn]}>
         <Form
@@ -260,5 +294,6 @@ export function NativeForm({ sections }: { sections: FormSection[] }) {
         </Form>
       </Host>
     </View>
+    </FocusedFieldContext.Provider>
   );
 }

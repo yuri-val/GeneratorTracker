@@ -5,6 +5,8 @@ export type RootStackParamList = {
   AddWorkSession: { generatorId: string; sessionId?: string };
   AddRefill: { generatorId: string; refillId?: string };
   AddMaintenance: { generatorId: string; taskId?: string };
+  /** Service history record (3.4): edit `recordId`, or add a new one. */
+  AddServiceRecord: { generatorId: string; recordId?: string };
   /** Lite edition paywall; `reason` picks the intro line. */
   Upgrade: { reason?: 'ads' | 'generators' | 'maintenance' } | undefined;
 };

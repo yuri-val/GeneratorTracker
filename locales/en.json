@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSUserTrackingUsageDescription": "Allows ads in the free version to be more relevant. The app itself never tracks you."
+  }
+}

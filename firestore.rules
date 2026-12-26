@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Security rules for the Generator Tracker data model.
 //
-// users/{uid}/generators/{generatorId}/{workSessions|refills|maintenanceTasks}/{id}
+// users/{uid}/generators/{generatorId}/{workSessions|refills|maintenanceTasks|serviceRecords}/{id}
 //
 // - Only the signed-in owner can read or write anything under users/{uid}.
 // - Written documents must be self-consistent with their path: `userId` equals the
@@ -61,6 +61,11 @@ service cloud.firestore {
           allow read, delete: if isOwner(userId);
           allow create, update: if isOwner(userId) && validChild(userId, generatorId, taskId);
         }
+
+        match /serviceRecords/{recordId} {
+          allow read, delete: if isOwner(userId);
+          allow create, update: if isOwner(userId) && validChild(userId, generatorId, recordId);
+        }
       }
     }
 
@@ -74,6 +79,10 @@ service cloud.firestore {
     }
 
     match /{path=**}/maintenanceTasks/{taskId} {
+      allow read: if ownsResource();
+    }
+
+    match /{path=**}/serviceRecords/{recordId} {
       allow read: if ownsResource();
     }
   }

@@ -5,6 +5,7 @@ import {
   WorkSession,
   Refill,
   MaintenanceTask,
+  ServiceRecord,
   EntityType,
   LocalData,
   SyncEntity,
@@ -31,18 +32,20 @@ export const STORAGE_KEYS: Record<EntityType, string> = {
   workSession: '@work_sessions',
   refill: '@refills',
   maintenance: '@maintenance_tasks',
+  serviceRecord: '@service_records',
 };
 const TOMBSTONES_KEY = '@sync_tombstones';
 const LEGACY_QUEUE_KEY = '@sync_queue';
 const LANGUAGE_KEY = '@app_language';
 
-export const ENTITY_TYPES: EntityType[] = ['generator', 'workSession', 'refill', 'maintenance'];
+export const ENTITY_TYPES: EntityType[] = ['generator', 'workSession', 'refill', 'maintenance', 'serviceRecord'];
 
 export const COLLECTION_FIELD: Record<EntityType, keyof LocalData> = {
   generator: 'generators',
   workSession: 'workSessions',
   refill: 'refills',
   maintenance: 'maintenanceTasks',
+  serviceRecord: 'serviceRecords',
 };
 
 export interface LocalState extends LocalData {
@@ -52,6 +55,27 @@ export interface LocalState extends LocalData {
 export type LocalStateChanges = Partial<LocalState>;
 
 const storageMutex = createMutex();
+
+type ChangeListener = () => void;
+const changeListeners = new Set<ChangeListener>();
+/**
+ * Subscribe to every committed write of synced data (local edits, sync pulls, realtime changes).
+ * Used by the reminders service to re-plan local notifications. Returns unsubscribe.
+ */
+export const onLocalDataChanged = (listener: ChangeListener) => {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+};
+const emitChanged = () =>
+  changeListeners.forEach(listener => {
+    try {
+      listener();
+    } catch (error) {
+      console.error('Local data listener failed:', error);
+    }
+  });
 
 export const tombstoneKey = (entityType: EntityType, entityId: string): string => `${entityType}:${entityId}`;
 
@@ -106,17 +130,18 @@ const readCollection = async <T extends SyncEntity>(entityType: EntityType): Pro
 };
 
 const readStateUnlocked = async (): Promise<LocalState> => {
-  const [generators, workSessions, refills, maintenanceTasks, tombstones] = await Promise.all([
+  const [generators, workSessions, refills, maintenanceTasks, serviceRecords, tombstones] = await Promise.all([
     readCollection<Generator>('generator'),
     readCollection<WorkSession>('workSession'),
     readCollection<Refill>('refill'),
     readCollection<MaintenanceTask>('maintenance'),
+    readCollection<ServiceRecord>('serviceRecord'),
     readArray<Tombstone>(TOMBSTONES_KEY),
   ]);
-  return { generators, workSessions, refills, maintenanceTasks, tombstones };
+  return { generators, workSessions, refills, maintenanceTasks, serviceRecords, tombstones };
 };
 
-const writeChangesUnlocked = async (changes: LocalStateChanges): Promise<void> => {
+const writeChangesUnlocked = async (changes: LocalStateChanges): Promise<boolean> => {
   const pairs: [string, string][] = [];
   for (const entityType of ENTITY_TYPES) {
     const value = changes[COLLECTION_FIELD[entityType]];
@@ -124,6 +149,7 @@ const writeChangesUnlocked = async (changes: LocalStateChanges): Promise<void> =
   }
   if (changes.tombstones) pairs.push([TOMBSTONES_KEY, JSON.stringify(changes.tombstones)]);
   if (pairs.length > 0) await AsyncStorage.multiSet(pairs);
+  return pairs.length > 0;
 };
 
 // ============= Legacy sync queue migration =============
@@ -193,7 +219,7 @@ export const updateLocalData = (
     await migrateLegacyQueueUnlocked();
     const state = await readStateUnlocked();
     const changes = await updater(state);
-    if (changes) await writeChangesUnlocked(changes);
+    if (changes && (await writeChangesUnlocked(changes))) emitChanged();
   });
 
 /** Ensure an old install's queue is migrated before tombstones/pending counts are read. */
@@ -344,6 +370,7 @@ const deleteEntity = async (entityType: EntityType, id: string): Promise<void> =
       changes.workSessions = state.workSessions.filter(s => s.generatorId !== id);
       changes.refills = state.refills.filter(r => r.generatorId !== id);
       changes.maintenanceTasks = state.maintenanceTasks.filter(m => m.generatorId !== id);
+      changes.serviceRecords = state.serviceRecords.filter(r => r.generatorId !== id);
       // Child tombstones of this generator are covered by the generator's own.
       tombstones = tombstones.filter(t => t.generatorId !== id);
     }
@@ -457,6 +484,85 @@ export const deleteMaintenanceTask = async (id: string): Promise<void> => {
   } catch (error) {
     console.error('Error deleting maintenance task:', error);
     throw error;
+  }
+};
+
+// ============= Service history =============
+
+export const getServiceRecords = async (generatorId?: string): Promise<ServiceRecord[]> => {
+  const records = await readCollection<ServiceRecord>('serviceRecord');
+  return generatorId ? records.filter(r => r.generatorId === generatorId) : records;
+};
+
+export const saveServiceRecord = async (record: ServiceRecord): Promise<void> => {
+  try {
+    await saveEntity('serviceRecord', record);
+  } catch (error) {
+    console.error('Error saving service record:', error);
+    throw error;
+  }
+};
+
+export const deleteServiceRecord = async (id: string): Promise<void> => {
+  try {
+    await deleteEntity('serviceRecord', id);
+  } catch (error) {
+    console.error('Error deleting service record:', error);
+    throw error;
+  }
+};
+
+// ============= Reminders (local notifications, never synced) =============
+
+export interface ReminderSettings {
+  /** A service task comes due (by date, or by engine hours while the generator runs). */
+  maintenance: boolean;
+  /** About half an hour of fuel is left in a running generator. */
+  lowFuel: boolean;
+  /** A session has been running this many hours ("did you forget to stop?"); 0 = off. */
+  longRunHours: number;
+}
+
+export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = { maintenance: true, lowFuel: true, longRunHours: 12 };
+export const LONG_RUN_OPTIONS = [0, 4, 8, 12, 24];
+const REMINDERS_KEY = '@reminders';
+const REMINDERS_ASKED_KEY = '@reminders_permission_asked';
+
+export const getReminderSettings = async (): Promise<ReminderSettings> => {
+  try {
+    const parsed = JSON.parse((await AsyncStorage.getItem(REMINDERS_KEY)) ?? '{}');
+    return {
+      maintenance: typeof parsed?.maintenance === 'boolean' ? parsed.maintenance : DEFAULT_REMINDER_SETTINGS.maintenance,
+      lowFuel: typeof parsed?.lowFuel === 'boolean' ? parsed.lowFuel : DEFAULT_REMINDER_SETTINGS.lowFuel,
+      longRunHours: LONG_RUN_OPTIONS.includes(parsed?.longRunHours) ? parsed.longRunHours : DEFAULT_REMINDER_SETTINGS.longRunHours,
+    };
+  } catch {
+    return DEFAULT_REMINDER_SETTINGS;
+  }
+};
+
+export const saveReminderSettings = async (settings: ReminderSettings): Promise<void> => {
+  try {
+    await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(settings));
+  } catch (error) {
+    console.error('Error saving reminder settings:', error);
+  }
+};
+
+/** Whether the app has already shown the system notification-permission prompt on its own. */
+export const wasReminderPermissionAsked = async (): Promise<boolean> => {
+  try {
+    return (await AsyncStorage.getItem(REMINDERS_ASKED_KEY)) === '1';
+  } catch {
+    return true;
+  }
+};
+
+export const markReminderPermissionAsked = async (): Promise<void> => {
+  try {
+    await AsyncStorage.setItem(REMINDERS_ASKED_KEY, '1');
+  } catch (error) {
+    console.error('Error saving reminder permission state:', error);
   }
 };
 

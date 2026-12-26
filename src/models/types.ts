@@ -12,6 +12,12 @@ export interface Generator extends SyncMetadata {
   model?: string;
   purchaseDate: string; // ISO 8601 date
   tankCapacity?: number; // litres; the fuel estimate is hidden when missing (since 3.0)
+  /**
+   * Hours added to the sum of the recorded sessions to get the engine hours (since 3.4): the generator's
+   * own hour meter minus what the app has tracked. Set by "hour meter now" in the generator form; may
+   * be negative. Missing = 0.
+   */
+  hoursOffset?: number;
   createdAt: string; // ISO 8601 datetime
 }
 
@@ -46,6 +52,22 @@ export interface MaintenanceTask extends SyncMetadata {
   intervalDays?: number; // calendar-days interval between services
   lastServiceHours: number; // engine hours recorded at the last service
   lastServiceDate: string; // ISO 8601 date (YYYY-MM-DD) of the last service
+  notes?: string;
+  createdAt: string; // ISO 8601 datetime
+}
+
+/**
+ * One performed service (since 3.4): written when a task is marked serviced, or added by hand.
+ * Records outlive their task (`taskId` may point to a deleted task; `title` is a copy).
+ */
+export interface ServiceRecord extends SyncMetadata {
+  id: string;
+  generatorId: string;
+  taskId?: string; // the maintenance task this service reset, if any
+  title: string;
+  date: string; // ISO 8601 date (YYYY-MM-DD)
+  engineHours: number; // engine hours at the service
+  cost?: number; // in the user's own currency (no currency is stored)
   notes?: string;
   createdAt: string; // ISO 8601 datetime
 }
@@ -85,10 +107,10 @@ export interface User {
 
 // ===== Sync =====
 
-export type EntityType = 'generator' | 'workSession' | 'refill' | 'maintenance';
+export type EntityType = 'generator' | 'workSession' | 'refill' | 'maintenance' | 'serviceRecord';
 export type ChildEntityType = Exclude<EntityType, 'generator'>;
 
-export type SyncEntity = Generator | WorkSession | Refill | MaintenanceTask;
+export type SyncEntity = Generator | WorkSession | Refill | MaintenanceTask | ServiceRecord;
 
 /** Everything the app keeps offline, one array per entity type. */
 export interface LocalData {
@@ -96,6 +118,7 @@ export interface LocalData {
   workSessions: WorkSession[];
   refills: Refill[];
   maintenanceTasks: MaintenanceTask[];
+  serviceRecords: ServiceRecord[];
 }
 
 /**

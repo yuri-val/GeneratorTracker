@@ -6,8 +6,10 @@
 
 Generators need periodic servicing (oil changes, filter replacement, seasonal
 checks). The **Maintenance** feature lets a user define recurring service tasks
-per generator and see, at a glance, when each one is **due**. Reminders are
-**in-app only** — visual status badges, no push/local notifications.
+per generator and see, at a glance, when each one is **due**. Until 3.4 reminders were
+**in-app only** (status badges); since 3.4.0 there are also local notifications, a
+service history and an hour-meter offset — see "Since 3.4.0" at the end and
+`docs/PLAN_3.4.0.md`.
 
 A maintenance task is due based on **either**:
 
@@ -143,3 +145,39 @@ New `maintenance.*` key group added to both `src/i18n/locales/en.json` and
 - Push / local notifications (`expo-notifications`) — would require a native
   rebuild; reminders stay in-app for this release.
 - Fuel-unit selection and generator search/sort.
+
+## Since 3.4.0
+
+Design and decisions: `docs/PLAN_3.4.0.md`.
+
+### Service history
+
+`ServiceRecord` (`src/models/types.ts`) — one performed service: `taskId?`, `title`, `date`, `engineHours`,
+`cost?`, `notes?`. A synced child entity like refills (`@service_records`, Firestore subcollection
+`serviceRecords`, entity type `serviceRecord`); records outlive their task.
+
+`src/services/maintenance.ts` keeps a task and its records in step:
+
+- `markServiced(task, engineHours, date?)` — "Done": writes a record and resets the task.
+- `recordService(record)` — save/edit; if the record is the newest of its task, the task's last service becomes it.
+- `removeService(record)` — delete; removing the newest record takes the task back to the previous one.
+
+UI: the maintenance tab of the generator screen lists the history under the tasks; `AddServiceRecordScreen`
+(`AddServiceRecord: { generatorId, recordId? }`) adds and edits records.
+
+### Hour meter
+
+`Generator.hoursOffset` is added to the sum of completed sessions: `engineHoursOf(generator, sessions)` in
+`src/utils/calculations.ts` is the only place that computes engine hours (used by `buildFleet`, the forms and
+the reminders). The generator form takes the meter reading and stores the offset (`offsetForMeterReading`).
+
+### Reminders (local notifications)
+
+- `src/utils/reminderPlan.ts` — pure `planReminders(fleet, settings, now)`: long run, low fuel, service due.
+- `src/services/reminders.ts` — re-plans after every data change (`onLocalDataChanged` in storage), on
+  foreground and on language change: cancel everything, schedule the plan. Permission is asked once
+  (`askReminderPermissionOnce`, after the first Start or the first saved task); Settings → Reminders has the
+  switches (`ReminderSettings` in storage, key `@reminders`, not synced).
+- `src/services/notifier.native.ts` wraps `expo-notifications` (local only); `notifier.ts` is the web no-op.
+- `plugins/withLocalNotifications.js` applies only the Android part of the expo-notifications config plugin —
+  the stock plugin would add the iOS push entitlement.

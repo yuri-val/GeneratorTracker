@@ -120,6 +120,7 @@ export const pullRemoteChanges = async (uid: string): Promise<void> => {
     { entityType: 'workSession', upserts: data.workSessions, presentIds: data.workSessions.map(r => r.id) },
     { entityType: 'refill', upserts: data.refills, presentIds: data.refills.map(r => r.id) },
     { entityType: 'maintenance', upserts: data.maintenanceTasks, presentIds: data.maintenanceTasks.map(r => r.id) },
+    { entityType: 'serviceRecord', upserts: data.serviceRecords, presentIds: data.serviceRecords.map(r => r.id) },
   ];
 
   await updateLocalData(state => {
@@ -197,7 +198,7 @@ const toChangeSet = (
 };
 
 /**
- * Listen to all four collections. The first snapshot that comes from the server is
+ * Listen to every collection. The first snapshot that comes from the server is
  * treated as a complete snapshot (reconciles deletions made while this device was
  * offline); cache-only snapshots never prune anything.
  */

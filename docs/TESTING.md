@@ -68,7 +68,10 @@ npm run test:e2e:ui     # Playwright UI mode
 - Elements are located by `testID` (rendered as `data-testid` on web). Prefer adding a `testID` over
   matching translated text; when text is unavoidable the default locale in Chromium is English.
 - Seed state through `seedLocalStorage(page, {...})` — on web, AsyncStorage is `localStorage`, keys are
-  the ones in `src/utils/storage.ts` (`@generators`, `@work_sessions`, `@refills`, `@maintenance_tasks`).
+  the ones in `src/utils/storage.ts` (`@generators`, `@work_sessions`, `@refills`, `@maintenance_tasks`, `@service_records`).
+- Reminders (local notifications) do not exist on web: `notifier.ts` is a no-op and Settings hides the section.
+  The plan and the scheduling calls are covered by Jest (`reminderPlan.test.ts`, `reminders.test.ts`, with
+  `expo-notifications` mocked in `jest.setup.js`); delivery is checked by hand on a simulator/emulator.
 - The native date/time pickers have **no web implementation**; e2e flows must not open them. Seed
   dated records instead.
 - `Alert.alert` is a no-op on web, so success/error alerts cannot be asserted there.

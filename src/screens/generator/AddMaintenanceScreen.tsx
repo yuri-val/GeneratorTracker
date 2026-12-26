@@ -13,8 +13,10 @@ import {
   getMaintenanceTasks,
   deleteMaintenanceTask,
   getWorkSessions,
+  getGenerators,
 } from '../../utils/storage';
-import { generateId, formatDate, calculateGeneratorStats, toLocalDateString, parseLocalDate } from '../../utils/calculations';
+import { askReminderPermissionOnce } from '../../services/reminders';
+import { generateId, formatDate, engineHoursOf, toLocalDateString, parseLocalDate } from '../../utils/calculations';
 import { useAppTheme } from '../../theme/useAppTheme';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -84,9 +86,9 @@ export default function AddMaintenanceScreen({ navigation, route }: AddMaintenan
   // current accumulated hours, so the interval counts forward from today.
   const prefillCurrentHours = async () => {
     try {
-      const sessions = await getWorkSessions(generatorId);
-      const stats = calculateGeneratorStats(sessions.filter(s => !s.isActive), []);
-      setLastServiceHours(stats.totalHours.toString());
+      const [sessions, generators] = await Promise.all([getWorkSessions(generatorId), getGenerators()]);
+      const generator = generators.find(g => g.id === generatorId);
+      setLastServiceHours(engineHoursOf(generator ?? {}, sessions).toString());
     } catch (error) {
       console.error('Error reading current engine hours:', error);
     }
@@ -112,7 +114,7 @@ export default function AddMaintenanceScreen({ navigation, route }: AddMaintenan
       return;
     }
 
-    const hoursNum = intervalHours.trim() ? parseFloat(intervalHours) : undefined;
+    const hoursNum = intervalHours.trim() ? parseFloat(intervalHours.replace(',', '.')) : undefined;
     const daysNum = intervalDays.trim() ? parseInt(intervalDays, 10) : undefined;
     const hasHours = hoursNum != null && !isNaN(hoursNum) && hoursNum > 0;
     const hasDays = daysNum != null && !isNaN(daysNum) && daysNum > 0;
@@ -122,7 +124,7 @@ export default function AddMaintenanceScreen({ navigation, route }: AddMaintenan
       return;
     }
 
-    const serviceHoursNum = parseFloat(lastServiceHours);
+    const serviceHoursNum = parseFloat(lastServiceHours.replace(',', '.'));
 
     // Lite edition: the limit applies to new tasks only (the generator screen normally stops earlier).
     if (!isEditing && !canAddMaintenanceTask(lite, entitlements, (await getMaintenanceTasks(generatorId)).length)) {
@@ -133,6 +135,8 @@ export default function AddMaintenanceScreen({ navigation, route }: AddMaintenan
     try {
       const now = new Date().toISOString();
       const task: MaintenanceTask = {
+        // Keep fields this version does not know about (written by a newer app on another device).
+        ...(isEditing && existingTask ? existingTask : {}),
         id: isEditing && existingTask ? existingTask.id : generateId(),
         generatorId,
         title: title.trim(),
@@ -149,6 +153,8 @@ export default function AddMaintenanceScreen({ navigation, route }: AddMaintenan
       await saveMaintenanceTask(task);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();
+      // A saved service task is a moment when a reminder makes sense: ask for notifications once.
+      void askReminderPermissionOnce();
     } catch (error) {
       Alert.alert(t('common.error'), t('maintenance.saveError'));
       console.error(error);

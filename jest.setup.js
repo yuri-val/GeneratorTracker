@@ -52,3 +52,19 @@ jest.mock('expo-store-review', () => ({
   hasAction: jest.fn().mockResolvedValue(true),
   storeUrl: jest.fn(() => null),
 }));
+
+// Local notifications are native-only; unit tests cover the plan and the calls around the SDK.
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn().mockResolvedValue(null),
+  getPermissionsAsync: jest.fn().mockResolvedValue({ granted: false, canAskAgain: true, status: 'undetermined' }),
+  requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: true, canAskAgain: true, status: 'granted' }),
+  cancelAllScheduledNotificationsAsync: jest.fn().mockResolvedValue(undefined),
+  scheduleNotificationAsync: jest.fn().mockResolvedValue('id'),
+  getLastNotificationResponseAsync: jest.fn().mockResolvedValue(null),
+  clearLastNotificationResponseAsync: jest.fn().mockResolvedValue(undefined),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  AndroidImportance: { HIGH: 6 },
+  IosAuthorizationStatus: { PROVISIONAL: 3, EPHEMERAL: 4 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+}));

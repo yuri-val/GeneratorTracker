@@ -140,7 +140,18 @@
         "fuelUnits": "Fuel units",
         "fuelUnitLitres": "Litres",
         "fuelUnitGallons": "US gallons",
-        "nightRedClose": "Close"
+        "nightRedClose": "Close",
+        "reminders": "Reminders",
+        "remindersMaintenance": "Service due",
+        "remindersLowFuel": "Fuel running low",
+        "remindersLongRun": "Generator running for long",
+        "remindersOn": "On",
+        "remindersOff": "Off",
+        "remindersHoursOption": "{{hours}} h",
+        "remindersHint": "Notifications are created on this device and work offline. Fuel and engine-hour reminders arrive while the generator is running.",
+        "remindersAllow": "Allow notifications",
+        "remindersDenied": "Notifications for the app are turned off in the system settings.",
+        "remindersOpenSettings": "Open system settings"
     },
     "detail": {
         "generatorNotFound": "Generator not found",
@@ -186,7 +197,10 @@
         "dateFormatHint": "Format: YYYY-MM-DD (e.g., 2024-01-15)",
         "tankLabel": "Tank capacity, {{unit}} (optional)",
         "tankHint": "Needed to estimate remaining fuel",
-        "tankInvalid": "Enter a tank capacity above zero, or leave it empty"
+        "tankInvalid": "Enter a tank capacity above zero, or leave it empty",
+        "meterLabel": "Hour meter now (optional)",
+        "meterHint": "If the generator ran before you started using the app, or has its own hour meter, enter its reading. Recorded sessions do not change.",
+        "meterInvalid": "Enter the meter reading as a number, zero or more, or leave it empty"
     },
     "workSession": {
         "deleteError": "Failed to delete work session",
@@ -299,7 +313,13 @@
         "shortHoursOverdue": "{{hours}} h overdue",
         "shortHoursLeft": "{{hours}} h left",
         "shortDaysOverdue": "{{days}} days overdue",
-        "shortDaysLeft": "{{days}} days left"
+        "shortDaysLeft": "{{days}} days left",
+        "historyTitle": "Service history",
+        "historyEmpty": "Completed services appear here. Mark a task as done or add a record by hand.",
+        "addRecordButton": "Add a history record",
+        "servicedSnackbar": "“{{title}}” done, saved to history",
+        "details": "Details",
+        "atHours": "at {{hours}} h"
     },
     "auth": {
         "createAccount": "Create Account",
@@ -339,7 +359,10 @@
         "engineHours": "Engine hours",
         "days": "Days",
         "daysSuffix": "days",
-        "lastService": "Last service"
+        "lastService": "Last service",
+        "meter": "Hour meter",
+        "cost": "Cost",
+        "whatDone": "What was done"
     },
     "live": {
         "running": "running · {{duration}}",
@@ -371,5 +394,31 @@
         "footnote": "One-time purchases, no subscription. Payment goes through the App Store / Google Play; the app does not see your payment details.",
         "privacyLink": "Privacy policy",
         "removeAdsLink": "Remove ads"
+    },
+    "service": {
+        "addTitle": "New service record",
+        "editTitle": "Service record",
+        "taskLabel": "Task",
+        "other": "Other",
+        "titleLabel": "What was done *",
+        "titlePlaceholder": "e.g., Oil change",
+        "titleRequired": "Enter what was done",
+        "hoursLabel": "Engine hours at service",
+        "hoursInvalid": "Enter the engine hours as a number, zero or more",
+        "costLabel": "Cost (optional)",
+        "costInvalid": "Enter the cost as a number or leave it empty",
+        "notesPlaceholder": "Oil brand, part numbers...",
+        "taskHint": "If this is the latest service of the task, its interval counts from it.",
+        "deleteButton": "Delete record",
+        "deleteTitle": "Delete service record",
+        "deleteConfirm": "Delete this record from the history? This cannot be undone.",
+        "saveError": "Failed to save the record",
+        "deleteError": "Failed to delete the record",
+        "loadError": "Failed to load the record"
+    },
+    "reminders": {
+        "longRunBody": "Running for {{hours}} h. If the generator is off, stop the session in the app.",
+        "lowFuelBody": "About half an hour of fuel left (estimate).",
+        "maintenanceBody": "Service due: {{task}}"
     }
 }

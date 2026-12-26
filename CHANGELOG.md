@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0] - 2026-12-26
+
+Service history, reminders and the hour meter — an approved exception to the stabilization phase, asked for by a user
+and present in every competing app. Plan and decisions: `docs/PLAN_3.4.0.md`.
+
+### Added
+- **Service history.** "Done" on a maintenance task no longer overwrites the previous service: every service is kept as
+  a record with its date, engine hours, optional cost and note. The maintenance tab of a generator lists the history
+  under the tasks; records can be added by hand (past services, or work that is not a recurring task), edited and
+  deleted. Editing the newest record of a task moves the task with it; deleting it takes the task back to the previous
+  service. New synced entity `ServiceRecord` (`@service_records`, Firestore subcollection `serviceRecords`), logic in
+  `src/services/maintenance.ts`, screen `AddServiceRecordScreen`.
+- **Reminders** — local notifications, no server and no push: service is due (09:00 on the due day, or the moment a
+  running generator reaches the engine-hours mark), fuel is running low (30 min before the estimate reaches zero), the
+  generator has been running for 12 h (off / 4 / 8 / 12 / 24). The pending notifications are rebuilt from the data
+  after every change, on foreground and on language change (`src/utils/reminderPlan.ts`, `src/services/reminders.ts`),
+  so a reminder cannot outlive its reason. Permission is asked once, after the first Start or the first saved task;
+  Settings → Reminders has the switches. Tapping a notification opens the generator. Not on web.
+- **Hour meter.** The generator form takes the reading of the generator's own hour meter; engine hours, maintenance
+  and reminders count from it (`Generator.hoursOffset`, `engineHoursOf()`). Sessions and monthly analytics are not
+  changed.
+- `expo-notifications` (local notifications only). `plugins/withLocalNotifications.js` applies only the Android half
+  of its config plugin, so the iOS app gets no push entitlement.
+
+### Fixed
+- iOS: the App Store listed the app as English only. The build now declares English and Ukrainian
+  (`CFBundleLocalizations`, `locales` in `app.json`); the tracking-permission text is translated too.
+- iOS 27: the app crashed when a form was saved or closed while one of its fields still had the keyboard (S-39) —
+  the SwiftUI list lost its rows while holding the first responder. `NativeForm` now gives the keyboard back before the
+  screen is removed. Found by the native Maestro flow on an iOS 27 simulator; affects every form of 3.3.1.
+- "Done" on a maintenance task while the generator is running now counts the hours of the running session.
+- The maintenance form accepts a decimal comma in the interval and last-service hours, and no longer drops fields it
+  does not know when editing a task or a generator.
+
+### Changed
+- Firestore rules and indexes: new `serviceRecords` subcollection. **Deploy rules and indexes to production before
+  releasing this version.**
+
 ## [3.3.1] - 2026-12-07
 
 ### Fixed

@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import type { WorkSession } from '../models/types';
 import { startSession, stopSession, undoStop } from '../services/sessions';
+import { askReminderPermissionOnce } from '../services/reminders';
 import { recordStopAndMaybeRequestReview, REVIEW_DELAY_AFTER_STOP_MS } from '../services/reviewPrompt';
 import { useSnackbar } from '../components/gt';
 import { fmtNumber } from '../utils/format';
@@ -23,6 +24,8 @@ export function useSessionActions(onChange: () => void | Promise<void>) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         await startSession(generatorId);
         await onChange();
+        // The first start is when reminders (fuel, long run, service) begin to matter: ask once.
+        void askReminderPermissionOnce();
       } catch (error) {
         console.error(error);
         Alert.alert(t('common.error'), t('detail.failedToStartSession'));

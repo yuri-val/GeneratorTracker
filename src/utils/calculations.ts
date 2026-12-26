@@ -1,4 +1,6 @@
 import {
+  Generator,
+  ServiceRecord,
   WorkSession,
   Refill,
   GeneratorStats,
@@ -50,6 +52,24 @@ export const calculateGeneratorStats = (
     lastWorkSessionDate,
     lastRefillDate,
   };
+};
+
+/**
+ * Engine hours of a generator without its running session: the recorded (completed) sessions plus
+ * the hour-meter offset (`Generator.hoursOffset`, since 3.4). Never negative.
+ */
+export const engineHoursOf = (generator: Pick<Generator, 'hoursOffset'>, sessions: WorkSession[]): number => {
+  const recorded = sessions.reduce((sum, s) => sum + (s.isActive ? 0 : s.hours || 0), 0);
+  return Math.max(0, Math.round((recorded + (generator.hoursOffset ?? 0)) * 10) / 10);
+};
+
+/**
+ * The offset that makes the engine hours equal a reading taken from the generator's own hour meter.
+ * `activeHours` is the elapsed time of a running session (it is on the meter, but not yet recorded).
+ */
+export const offsetForMeterReading = (reading: number, sessions: WorkSession[], activeHours = 0): number => {
+  const recorded = sessions.reduce((sum, s) => sum + (s.isActive ? 0 : s.hours || 0), 0);
+  return Math.round((reading - recorded - activeHours) * 10) / 10;
 };
 
 /** A local calendar date as 'YYYY-MM-DD' (not the UTC date that toISOString() gives). */
@@ -214,3 +234,15 @@ export const markTaskServiced = (
   lastModified: new Date().toISOString(),
   syncStatus: 'pending',
 });
+
+// ===== Service history (since 3.4) =====
+
+/** Newest first: by service date, then engine hours, then creation time. */
+export const sortServiceRecords = (records: ServiceRecord[]): ServiceRecord[] =>
+  [...records].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.engineHours - a.engineHours || b.createdAt.localeCompare(a.createdAt)
+  );
+
+/** The most recent recorded service of a task, if any. */
+export const latestServiceOfTask = (records: ServiceRecord[], taskId: string): ServiceRecord | undefined =>
+  sortServiceRecords(records.filter(r => r.taskId === taskId))[0];

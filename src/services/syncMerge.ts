@@ -148,6 +148,7 @@ export const applyRemoteChanges = (
     result.workSessions = result.workSessions.filter(keep);
     result.refills = result.refills.filter(keep);
     result.maintenanceTasks = result.maintenanceTasks.filter(keep);
+    result.serviceRecords = result.serviceRecords.filter(keep);
   }
 
   return result;

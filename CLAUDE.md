@@ -58,8 +58,9 @@ project, so emulator mode cannot reach production.
 
 ## Current Phase: Stabilization
 
-The app is live on Google Play. The current goal is to **stabilize existing functionality — no new
-features**. The audit, prioritized backlog (`S-1` … `S-27`) and proposed order of work live in
+The app is live on Google Play and the App Store. The current goal is to **stabilize existing functionality — no new
+features** unless the owner approves one explicitly (3.4.0 — service history, reminders, hour meter — was such an
+exception, see `docs/PLAN_3.4.0.md`). The audit, prioritized backlog (`S-1` … `S-27`) and proposed order of work live in
 `docs/STABILIZATION_PLAN.md`; update that file when an item is fixed.
 
 ## Architecture
@@ -118,13 +119,21 @@ Core entities:
 - **Generator**: Main tracked equipment
 - **WorkSession**: Time tracking records (can be "active" with `isActive: true`)
 - **Refill**: Fuel refill records
+- **MaintenanceTask**: A recurring service (interval by engine hours and/or days, last service)
+- **ServiceRecord** (3.4): One performed service — the history. Written by `markServiced` / `recordService` /
+  `removeService` in `src/services/maintenance.ts`, which keep the task's "last service" equal to its newest record
+
+Engine hours = completed sessions + `Generator.hoursOffset` (the hour-meter reading entered by the user); always
+compute them with `engineHoursOf()` from `src/utils/calculations.ts`, never by summing sessions yourself.
 
 ### Firestore Structure
 ```
 users/{userId}/
   └── generators/{generatorId}
       ├── workSessions/{sessionId}
-      └── refills/{refillId}
+      ├── refills/{refillId}
+      ├── maintenanceTasks/{taskId}
+      └── serviceRecords/{recordId}
 ```
 
 All data is scoped to the authenticated user.
@@ -181,6 +190,17 @@ handoff in `docs/design/redesign-3.0/` (README = spec, `Generator Tracker 3.0.dc
 5. Use circuit pattern texture for empty states
 6. Maintain card design principles (12-16px radius, proper shadows)
 
+## Reminders (since 3.4.0)
+
+Local notifications only (`expo-notifications`, no push, no server): service due, low fuel, long-running session.
+- The plan is a pure function (`src/utils/reminderPlan.ts`); `src/services/reminders.ts` cancels everything and
+  schedules the plan again after every storage write (`onLocalDataChanged`), on foreground and on language change.
+  Never schedule a notification anywhere else — add a rule to the plan instead.
+- `src/services/notifier.native.ts` is the only file that imports `expo-notifications`; `notifier.ts` is the web no-op.
+- Do not add the stock `expo-notifications` config plugin: it adds the iOS push entitlement. `plugins/withLocalNotifications.js`
+  applies its Android half only.
+- Permission is asked once in context (`askReminderPermissionOnce`); the switches are in Settings → Reminders.
+
 ## Editions and monetization (since 3.1.0)
 
 Two editions from one code base, chosen at build time in `app.config.js` (`extra.edition`, read by
@@ -189,6 +209,7 @@ iOS app, free with purchases) and "Generator Tracker Lite" on Android (`APP_VARI
 `com.yurival.GeneratorTrackerLite`, EAS profiles `*-lite`). Everything lives in `src/monetization/` — see
 `docs/MONETIZATION.md` for the rules and the console checklist. Keep these invariants:
 - Limits (3 generators, 2 maintenance tasks per generator) block **creating** only; never hide or delete records.
+  Service history, reminders and the hour meter (3.4) are free and unlimited in every edition.
 - Ads: banner under the header of Analytics/Settings and one interstitial on opening Analytics (≥10 min apart, none in
   the first 10 min). Never on Home, around Start/Stop, on the generator screen, in forms or at launch.
 - Consent before SDK init (`initAds`), test ad units until the real ones are configured, the full edition never calls
