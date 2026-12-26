@@ -107,7 +107,7 @@
 | `npm run test:e2e` / `test:e2e:emu` / `test:e2e:lite` | 13 / 22 / 3 |
 | `npm run test:native:ios` (симулятор iPhone 17e, iOS 27.0, Release) | пройшов: лічильник → сесія → ТО → «Виконано» → вартість у записі |
 | `npm run test:native:android` (емулятор API 36, release) | пройшов той самий сценарій |
-| Збірка iOS | є `en.lproj` і `uk.lproj`, `CFBundleLocalizations = [en, uk]`, entitlement `aps-environment` відсутній |
+| Збірка iOS | є `en.lproj` і `uk.lproj`, `CFBundleLocalizations = [en, uk]`; після `expo prebuild --clean` файл entitlements порожній |
 | Сповіщення iOS | «довга робота» доставлено секунда в секунду (лог SpringBoard), друге (ТО за мотогодинами) лишилось у черзі |
 | Сповіщення Android | запит дозволу після першого Старту; будильник на +12 год; після переведення годинника сповіщення в шторці з іконкою застосунку |
 
@@ -115,6 +115,10 @@
 - **iOS 27: падіння при збереженні/закритті будь-якої форми з полем у фокусі** — стара вада (є у 3.3.1), S-39.
 - Android повертає для ще не запитаного дозволу `denied` + `canAskAgain: true` — запит не показувався; тепер
   орієнтуємось лише на `canAskAgain`.
+- Перша збірка iOS на EAS впала: Expo **автоматично** застосовує штатний плагін `expo-notifications` до кожного
+  проєкту з цим пакетом, і той додав `aps-environment` (перша перевірка `codesign` на збірці для симулятора цього не
+  показала). `plugins/withLocalNotifications.js` тепер реєструється під імʼям пакета (run-once — автоматичний
+  пропускається) і додатково прибирає entitlement.
 - Maestro-сценарії: мітка кнопок «add, Add Refill», рядок Home відкривається за `home-open-*`.
 
 Відомі обмеження:
