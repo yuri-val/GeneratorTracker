@@ -18,7 +18,7 @@ import { toIsoTimestamp } from '../utils/syncMeta';
 /**
  * Firestore access for the sync service.
  *
- * Structure: users/{uid}/generators/{generatorId}/{workSessions|refills|maintenanceTasks}/{id}
+ * Structure: users/{uid}/generators/{generatorId}/{workSessions|refills|maintenanceTasks|serviceRecords}/{id}
  *
  * - Documents are written with a full `set` (no merge), so a field cleared on the device
  *   (notes, model, end time, an interval) is cleared in the cloud too.
@@ -33,8 +33,9 @@ export const CHILD_COLLECTIONS: Record<ChildEntityType, string> = {
   workSession: 'workSessions',
   refill: 'refills',
   maintenance: 'maintenanceTasks',
+  serviceRecord: 'serviceRecords',
 };
-export const CHILD_TYPES: ChildEntityType[] = ['workSession', 'refill', 'maintenance'];
+export const CHILD_TYPES: ChildEntityType[] = ['workSession', 'refill', 'maintenance', 'serviceRecord'];
 
 /** Firestore allows 500 writes per batch; stay below it. */
 export const BATCH_LIMIT = 450;
@@ -131,7 +132,7 @@ export interface RemoteSnapshot {
 export const fetchAllRemoteData = async (uid: string): Promise<RemoteSnapshot> => {
   const fetchedAt = new Date().toISOString();
 
-  const [sessions, refills, tasks] = await withTimeout(
+  const [sessions, refills, tasks, records] = await withTimeout(
     Promise.all(CHILD_TYPES.map(type => getDocsFromServer(childCollectionGroupQuery(type, uid)))),
     'Downloading records'
   );
@@ -144,6 +145,7 @@ export const fetchAllRemoteData = async (uid: string): Promise<RemoteSnapshot> =
       workSessions: sessions.docs.map(d => fromFirestoreDoc(d.data(), d.id)),
       refills: refills.docs.map(d => fromFirestoreDoc(d.data(), d.id)),
       maintenanceTasks: tasks.docs.map(d => fromFirestoreDoc(d.data(), d.id)),
+      serviceRecords: records.docs.map(d => fromFirestoreDoc(d.data(), d.id)),
     },
   };
 };

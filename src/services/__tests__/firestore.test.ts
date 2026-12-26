@@ -187,6 +187,7 @@ describe('deleteRemoteEntities (S-3)', () => {
     mockServerDocs['users/u1/generators/g1/workSessions'] = ['s1', 's2'];
     mockServerDocs['users/u1/generators/g1/refills'] = ['r1'];
     mockServerDocs['users/u1/generators/g1/maintenanceTasks'] = ['m1'];
+    mockServerDocs['users/u1/generators/g1/serviceRecords'] = ['h1'];
 
     const result = await deleteRemoteEntities('u1', [tombstone('generator', 'g1')]);
 
@@ -197,6 +198,7 @@ describe('deleteRemoteEntities (S-3)', () => {
       'delete users/u1/generators/g1/workSessions/s2',
       'delete users/u1/generators/g1/refills/r1',
       'delete users/u1/generators/g1/maintenanceTasks/m1',
+      'delete users/u1/generators/g1/serviceRecords/h1',
       'delete users/u1/generators/g1',
     ]);
   });
@@ -241,9 +243,10 @@ describe('deleteAllRemoteData (account deletion)', () => {
     mockServerDocs['group:workSessions'] = ['users/u1/generators/g1/workSessions/s1', 'users/u1/generators/gone/workSessions/s9'];
     mockServerDocs['group:refills'] = ['users/u1/generators/g1/refills/r1'];
     mockServerDocs['group:maintenanceTasks'] = ['users/u1/generators/g2/maintenanceTasks/t1'];
+    mockServerDocs['group:serviceRecords'] = ['users/u1/generators/g2/serviceRecords/h1'];
     mockServerDocs['users/u1/generators'] = ['g1', 'g2'];
 
-    await expect(deleteAllRemoteData('u1')).resolves.toBe(6);
+    await expect(deleteAllRemoteData('u1')).resolves.toBe(7);
 
     const deleted = mockCommits.flat().map(([kind, path]) => `${kind} ${path}`);
     expect(deleted).toEqual([
@@ -251,6 +254,7 @@ describe('deleteAllRemoteData (account deletion)', () => {
       'delete users/u1/generators/gone/workSessions/s9',
       'delete users/u1/generators/g1/refills/r1',
       'delete users/u1/generators/g2/maintenanceTasks/t1',
+      'delete users/u1/generators/g2/serviceRecords/h1',
       'delete users/u1/generators/g1',
       'delete users/u1/generators/g2',
     ]);

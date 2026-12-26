@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, Alert, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Alert, Platform, Linking, AppState } from 'react-native';
 import {
   Card,
   Button,
@@ -27,7 +27,14 @@ import { KeyboardAvoidingForm } from '../../components/form/KeyboardAvoidingForm
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
 import { deleteAccount, AccountDeletionError } from '../../services/accountDeletion';
 import { useAppTheme } from '../../theme/useAppTheme';
-import { saveLanguage } from '../../utils/storage';
+import { saveLanguage, getReminderSettings, DEFAULT_REMINDER_SETTINGS, LONG_RUN_OPTIONS, type ReminderSettings } from '../../utils/storage';
+import {
+  getReminderPermission,
+  notificationsSupported,
+  requestReminderPermission,
+  updateReminderSettings,
+  type NotificationPermission,
+} from '../../services/reminders';
 import { isUsingFirebaseEmulator } from '../../config/firebase';
 import { appColors } from '../../theme';
 import {
@@ -65,6 +72,7 @@ export default function SettingsScreen() {
   const nightRed = <NightRedSheet visible={nightRedOpen} onClose={() => setNightRedOpen(false)} />;
   const { request, response, promptAsync, available: googleAvailable } = useGoogleAuth();
   const purchases = usePurchasesSection();
+  const reminders = useRemindersSection();
 
   const handleLanguageChange = async (newLang: string) => {
     await i18n.changeLanguage(newLang);
@@ -278,6 +286,7 @@ export default function SettingsScreen() {
         onNightRed={() => setNightRedOpen(true)}
         nightRed={nightRed}
         purchases={purchases}
+        reminders={reminders}
       />
     );
   }
@@ -481,6 +490,72 @@ export default function SettingsScreen() {
             </List.Section>
           </Animated.View>
 
+          {reminders && (
+            <Animated.View entering={FadeInDown.delay(135).springify()}>
+              <List.Section>
+                <List.Subheader style={[styles.sectionTitle, { color: theme.gt.textMuted }]}>{t('settings.reminders')}</List.Subheader>
+                <Surface elevation={0} style={[styles.sectionCard, sectionColors]} testID="reminders-section">
+                  {reminders.permission !== 'granted' && (
+                    <View style={{ gap: 8, marginBottom: 16 }}>
+                      {reminders.permission === 'denied' && (
+                        <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                          {t('settings.remindersDenied')}
+                        </Text>
+                      )}
+                      <SquareButton
+                        kind="primary"
+                        label={reminders.permission === 'denied' ? t('settings.remindersOpenSettings') : t('settings.remindersAllow')}
+                        onPress={reminders.allow}
+                        height={48}
+                        testID="reminders-allow"
+                      />
+                    </View>
+                  )}
+                  <Text variant="labelLarge" style={{ marginBottom: 8 }}>
+                    {t('settings.remindersMaintenance')}
+                  </Text>
+                  <SegmentedButtons
+                    value={reminders.settings.maintenance ? 'on' : 'off'}
+                    onValueChange={value => reminders.change({ maintenance: value === 'on' })}
+                    buttons={inkSegments(reminders.settings.maintenance ? 'on' : 'off', [
+                      { value: 'on', label: t('settings.remindersOn'), testID: 'reminders-maintenance-on' },
+                      { value: 'off', label: t('settings.remindersOff'), testID: 'reminders-maintenance-off' },
+                    ])}
+                  />
+                  <Text variant="labelLarge" style={{ marginTop: 16, marginBottom: 8 }}>
+                    {t('settings.remindersLowFuel')}
+                  </Text>
+                  <SegmentedButtons
+                    value={reminders.settings.lowFuel ? 'on' : 'off'}
+                    onValueChange={value => reminders.change({ lowFuel: value === 'on' })}
+                    buttons={inkSegments(reminders.settings.lowFuel ? 'on' : 'off', [
+                      { value: 'on', label: t('settings.remindersOn'), testID: 'reminders-fuel-on' },
+                      { value: 'off', label: t('settings.remindersOff'), testID: 'reminders-fuel-off' },
+                    ])}
+                  />
+                  <Text variant="labelLarge" style={{ marginTop: 16, marginBottom: 8 }}>
+                    {t('settings.remindersLongRun')}
+                  </Text>
+                  <SegmentedButtons
+                    value={String(reminders.settings.longRunHours)}
+                    onValueChange={value => reminders.change({ longRunHours: Number(value) })}
+                    buttons={inkSegments(
+                      String(reminders.settings.longRunHours),
+                      LONG_RUN_OPTIONS.map(hours => ({
+                        value: String(hours),
+                        label: hours === 0 ? t('settings.remindersOff') : t('settings.remindersHoursOption', { hours }),
+                        testID: `reminders-long-run-${hours}`,
+                      })),
+                    )}
+                  />
+                  <Text variant="bodySmall" style={{ marginTop: 12, color: theme.colors.onSurfaceVariant }}>
+                    {t('settings.remindersHint')}
+                  </Text>
+                </Surface>
+              </List.Section>
+            </Animated.View>
+          )}
+
           {purchases && (
             <Animated.View entering={FadeInDown.delay(120).springify()}>
               <List.Section>
@@ -589,6 +664,46 @@ interface SettingsIOSProps {
   onNightRed: () => void;
   nightRed: React.ReactNode;
   purchases: PurchasesSection | null;
+  reminders: RemindersSection | null;
+}
+
+interface RemindersSection {
+  settings: ReminderSettings;
+  permission: NotificationPermission;
+  change: (patch: Partial<ReminderSettings>) => void;
+  /** Ask for the permission, or open the system settings once it was refused. */
+  allow: () => void;
+}
+
+/** Reminder settings and the notification permission; null where local notifications do not exist (web). */
+function useRemindersSection(): RemindersSection | null {
+  const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
+  const [permission, setPermission] = useState<NotificationPermission>('undetermined');
+  useEffect(() => {
+    if (!notificationsSupported) return;
+    getReminderSettings().then(setSettings);
+    const refresh = () => getReminderPermission().then(setPermission);
+    refresh();
+    // Coming back from the system settings (or the system prompt) may have changed the permission.
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+    });
+    return () => subscription.remove();
+  }, []);
+  if (!notificationsSupported) return null;
+  return {
+    settings,
+    permission,
+    change: patch => {
+      const next = { ...settings, ...patch };
+      setSettings(next);
+      updateReminderSettings(next).catch(error => console.error(error));
+    },
+    allow: () => {
+      if (permission === 'denied') Linking.openSettings().catch(() => undefined);
+      else requestReminderPermission().then(setPermission).catch(error => console.error(error));
+    },
+  };
 }
 
 interface PurchasesSection {
@@ -636,6 +751,59 @@ function usePurchasesSection(): PurchasesSection | null {
         Alert.alert(t('common.error'), t('upgrade.purchaseError'));
       }
     },
+  };
+}
+
+/** iOS: the Reminders section of the native form. */
+function remindersFormSection(r: RemindersSection, t: (key: string, options?: Record<string, unknown>) => string): FormSection {
+  const onOff = [
+    { value: 'on', label: t('settings.remindersOn') },
+    { value: 'off', label: t('settings.remindersOff') },
+  ];
+  return {
+    key: 'reminders',
+    title: t('settings.reminders'),
+    footer: r.permission === 'denied' ? `${t('settings.remindersDenied')} ${t('settings.remindersHint')}` : t('settings.remindersHint'),
+    fields: [
+      ...(r.permission !== 'granted'
+        ? [
+            {
+              kind: 'button' as const,
+              key: 'allow',
+              label: r.permission === 'denied' ? t('settings.remindersOpenSettings') : t('settings.remindersAllow'),
+              onPress: r.allow,
+              testID: 'reminders-allow',
+            },
+          ]
+        : []),
+      {
+        kind: 'picker',
+        key: 'remindersMaintenance',
+        label: t('settings.remindersMaintenance'),
+        value: r.settings.maintenance ? 'on' : 'off',
+        options: onOff,
+        onChange: value => r.change({ maintenance: value === 'on' }),
+      },
+      {
+        kind: 'picker',
+        key: 'remindersLowFuel',
+        label: t('settings.remindersLowFuel'),
+        value: r.settings.lowFuel ? 'on' : 'off',
+        options: onOff,
+        onChange: value => r.change({ lowFuel: value === 'on' }),
+      },
+      {
+        kind: 'picker',
+        key: 'remindersLongRun',
+        label: t('settings.remindersLongRun'),
+        value: String(r.settings.longRunHours),
+        options: LONG_RUN_OPTIONS.map(hours => ({
+          value: String(hours),
+          label: hours === 0 ? t('settings.remindersOff') : t('settings.remindersHoursOption', { hours }),
+        })),
+        onChange: value => r.change({ longRunHours: Number(value) }),
+      },
+    ],
   };
 }
 
@@ -817,6 +985,7 @@ function SettingsIOS(props: SettingsIOSProps) {
         { kind: 'button', key: 'nightRed', label: t('settings.nightRed'), onPress: props.onNightRed, testID: 'night-red' },
       ],
     },
+    ...(props.reminders ? [remindersFormSection(props.reminders, t)] : []),
     {
       key: 'language',
       fields: [

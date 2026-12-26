@@ -166,6 +166,37 @@ describe('document shape', () => {
   });
 });
 
+describe('3.4 service history', () => {
+  const record = (userId: string, generatorId = 'g1', id = 'h1') => ({
+    id, generatorId, taskId: 'm1', title: 'Oil change', date: '2026-12-01', engineHours: 52.5, cost: 320,
+    createdAt: NOW, lastModified: NOW, userId,
+  });
+
+  it('lets the owner write, list and delete service records, and accepts hoursOffset on a generator', async () => {
+    const db = env.authenticatedContext('alice').firestore();
+    await assertSucceeds(setDoc(doc(db, 'users/alice/generators/g1'), { ...generator('alice'), hoursOffset: 120.5 }));
+    await assertSucceeds(setDoc(doc(db, 'users/alice/generators/g1/serviceRecords/h1'), record('alice')));
+    await assertSucceeds(getDocs(collection(db, 'users/alice/generators/g1/serviceRecords')));
+    const snapshot = await assertSucceeds(
+      getDocs(query(collectionGroup(db, 'serviceRecords'), where('userId', '==', 'alice')))
+    );
+    expect(snapshot.docs.map(d => d.id)).toEqual(['h1']);
+    await assertSucceeds(deleteDoc(doc(db, 'users/alice/generators/g1/serviceRecords/h1')));
+  });
+
+  it('rejects inconsistent records and other users', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await assertFails(setDoc(doc(alice, 'users/alice/generators/g1/serviceRecords/h1'), record('bob')));
+    await assertFails(setDoc(doc(alice, 'users/alice/generators/g1/serviceRecords/h1'), record('alice', 'g2')));
+    await assertFails(setDoc(doc(alice, 'users/alice/generators/g1/serviceRecords/h1'), record('alice', 'g1', 'h2')));
+    await seed([['users/alice/generators/g1/serviceRecords/h1', record('alice')]]);
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(getDocs(collection(bob, 'users/alice/generators/g1/serviceRecords')));
+    await assertFails(getDocs(query(collectionGroup(bob, 'serviceRecords'), where('userId', '==', 'alice'))));
+    await assertFails(getDocs(collectionGroup(alice, 'serviceRecords')));
+  });
+});
+
 describe('collection-group queries used by sync', () => {
   beforeEach(async () => {
     await seed([

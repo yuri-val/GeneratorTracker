@@ -8,8 +8,10 @@ import { RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { RootStackParamList } from '../../navigation/types';
 import { Generator } from '../../models/types';
-import { saveGenerator, getGenerators } from '../../utils/storage';
-import { generateId, formatDate, toLocalDateString, parseLocalDate } from '../../utils/calculations';
+import { saveGenerator, getGenerators, getWorkSessions } from '../../utils/storage';
+import { generateId, formatDate, toLocalDateString, parseLocalDate, engineHoursOf, offsetForMeterReading } from '../../utils/calculations';
+import { sessionElapsedMs } from '../../services/sessions';
+import type { WorkSession } from '../../models/types';
 import { useAppTheme } from '../../theme/useAppTheme';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { NativeForm } from '../../components/form/NativeForm';
@@ -40,6 +42,10 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
   // The tank as loaded (text shown + stored litres): an untouched field keeps the stored litres exactly.
   const [loadedTank, setLoadedTank] = useState<{ text: string; litres: number } | null>(null);
   const [existingGenerator, setExistingGenerator] = useState<Generator | null>(null);
+  // Hour meter (3.4): typed as the generator's own reading, stored as an offset to the recorded sessions.
+  const [meterText, setMeterText] = useState('');
+  const [loadedMeter, setLoadedMeter] = useState('');
+  const [sessions, setSessions] = useState<WorkSession[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
@@ -72,6 +78,16 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
         } else {
           setTankText('');
         }
+        const genSessions = await getWorkSessions(gen.id);
+        setSessions(genSessions);
+        // Shown only once a reading was entered; otherwise the field stays empty (hours = recorded sessions).
+        if (gen.hoursOffset !== undefined) {
+          const running = genSessions.find(s => s.isActive);
+          const live = running ? sessionElapsedMs(running) / 3_600_000 : 0;
+          const text = String(Math.round((engineHoursOf(gen, genSessions) + live) * 10) / 10);
+          setMeterText(text);
+          setLoadedMeter(text);
+        }
       }
     } catch (error) {
       console.error('Error loading generator:', error);
@@ -87,9 +103,19 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
   const tankCapacity =
     tankText.trim() && !tankInvalid ? (loadedTank && loadedTank.text === tankText ? loadedTank.litres : tankLitres) : undefined;
 
+  const meterValue = parseFloat(meterText.replace(',', '.'));
+  const meterInvalid = meterText.trim() !== '' && (isNaN(meterValue) || meterValue < 0 || meterValue > 1_000_000);
+  /** Untouched field keeps the stored offset; a new reading is converted; an emptied field removes it. */
+  const hoursOffsetToSave = (): number | undefined => {
+    if (!meterText.trim() || meterInvalid) return undefined;
+    if (meterText === loadedMeter) return existingGenerator?.hoursOffset;
+    const running = sessions.find(s => s.isActive);
+    return offsetForMeterReading(meterValue, sessions, running ? sessionElapsedMs(running) / 3_600_000 : 0);
+  };
+
   const handleSave = async () => {
     setSubmitted(true);
-    if (!name.trim() || tankInvalid) {
+    if (!name.trim() || tankInvalid || meterInvalid) {
       return;
     }
 
@@ -102,11 +128,14 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
     try {
       const now = new Date().toISOString();
       const generator: Generator = {
+        // Keep fields this version does not know about (written by a newer app on another device).
+        ...(isEdit && existingGenerator ? existingGenerator : {}),
         id: isEdit && existingGenerator ? existingGenerator.id : generateId(),
         name: name.trim(),
         model: model.trim() || undefined,
         purchaseDate,
         tankCapacity: tankCapacity,
+        hoursOffset: hoursOffsetToSave(),
         createdAt: isEdit && existingGenerator ? existingGenerator.createdAt : now,
         lastModified: now,
         syncStatus: 'pending',
@@ -182,6 +211,24 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
                 },
               ],
             },
+            {
+              key: 'meter',
+              footer: t('generator.meterHint'),
+              error: submitted && meterInvalid ? t('generator.meterInvalid') : undefined,
+              fields: [
+                {
+                  kind: 'text',
+                  key: 'meter',
+                  label: t('form.meter'),
+                  value: meterText,
+                  onChange: setMeterText,
+                  placeholder: t('form.optional'),
+                  keyboard: 'decimal',
+                  suffix: t('common.hoursAbbr'),
+                  testID: 'input-generator-meter',
+                },
+              ],
+            },
           ]}
         />
       </>
@@ -248,6 +295,22 @@ export default function AddGeneratorScreen({ navigation, route }: AddGeneratorSc
           />
           <HelperText type={submitted && tankInvalid ? 'error' : 'info'} visible>
             {submitted && tankInvalid ? t('generator.tankInvalid') : t('generator.tankHint')}
+          </HelperText>
+
+          <TextInput
+            mode="outlined"
+            label={t('generator.meterLabel')}
+            value={meterText}
+            onChangeText={setMeterText}
+            keyboardType="decimal-pad"
+            left={<TextInput.Icon icon="counter" />}
+            right={<TextInput.Affix text={t('common.hoursAbbr')} />}
+            error={submitted && meterInvalid}
+            style={[styles.input, { marginTop: 4 }]}
+            testID="input-generator-meter"
+          />
+          <HelperText type={submitted && meterInvalid ? 'error' : 'info'} visible>
+            {submitted && meterInvalid ? t('generator.meterInvalid') : t('generator.meterHint')}
           </HelperText>
 
           {showDatePicker && (

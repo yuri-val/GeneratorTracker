@@ -7,14 +7,15 @@ import { RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { RootStackParamList } from '../../navigation/types';
-import type { MaintenanceTask, Refill, WorkSession } from '../../models/types';
-import { saveMaintenanceTask, deleteGenerator } from '../../utils/storage';
-import { calculateMaintenanceStatus, getCurrentDate, markTaskServiced } from '../../utils/calculations';
+import type { MaintenanceTask, Refill, ServiceRecord, WorkSession } from '../../models/types';
+import { deleteGenerator } from '../../utils/storage';
+import { calculateMaintenanceStatus, sortServiceRecords } from '../../utils/calculations';
+import { markServiced } from '../../services/maintenance';
 import { useAppTheme } from '../../theme/useAppTheme';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { AppIcon } from '../../components/AppIcon';
-import { AccentRule, GtText, Num, SquareButton, useSnackbarBottomOffset } from '../../components/gt';
+import { AccentRule, GtText, Num, SquareButton, useSnackbar, useSnackbarBottomOffset } from '../../components/gt';
 import { LiveBar } from '../../components/fleet/LiveBar';
 import { contentColumn } from '../../theme/layout';
 import { isIOS } from '../../theme/platform';
@@ -40,8 +41,13 @@ type Row =
   | { kind: 'session'; item: WorkSession }
   | { kind: 'refill'; item: Refill }
   | { kind: 'task'; item: MaintenanceTask }
+  | { kind: 'record'; item: ServiceRecord }
   | { kind: 'add' }
-  | { kind: 'empty' };
+  | { kind: 'empty' }
+  // Service history (3.4) under the tasks of the maintenance tab.
+  | { kind: 'historyHeader' }
+  | { kind: 'addRecord' }
+  | { kind: 'historyEmpty' };
 
 /**
  * Generator screen (3.0): session card with a live clock, fuel estimate and engine hours, then the
@@ -66,6 +72,7 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
   // second, so the record list is not rebuilt each second while a generator runs (S-36).
   const now = useNow(60_000, anyRunning);
   const { start, stop } = useSessionActions(reload);
+  const snackbar = useSnackbar();
   const { lite, entitlements } = useEntitlements();
 
   const fleet = useMemo(() => (raw ? buildFleet(raw.g, raw.s, raw.r, raw.t, now) : []), [raw, now]);
@@ -105,6 +112,7 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
     .sort((a, b) => `${b.date}T${b.startTime}`.localeCompare(`${a.date}T${a.startTime}`));
   const refills = [...item.refills].sort((a, b) => `${b.date}T${b.time ?? ''}`.localeCompare(`${a.date}T${a.time ?? ''}`));
   const tasks = [...item.tasks].sort((a, b) => a.title.localeCompare(b.title));
+  const history = sortServiceRecords((raw?.h ?? []).filter(r => r.generatorId === generatorId));
   const elapsedMs = running ? sessionElapsedMs(running, now) : 0;
   const engineHours = item.engineHours + elapsedMs / 3_600_000;
 
@@ -114,8 +122,16 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
   const handleMarkServiced = async (task: MaintenanceTask) => {
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await saveMaintenanceTask(markTaskServiced(task, Math.round(item.engineHours * 10) / 10, getCurrentDate()));
+      // The service goes to the history; "Details" opens it to add the cost or fix the date.
+      const record = await markServiced(task, Math.round(engineHours * 10) / 10);
       await reload();
+      snackbar.show({
+        message: t('maintenance.servicedSnackbar', { title: task.title }),
+        actionLabel: t('maintenance.details'),
+        duration: 6000,
+        testID: 'snackbar-serviced',
+        onAction: () => navigation.navigate('AddServiceRecord', { generatorId, recordId: record.id }),
+      });
     } catch (error) {
       console.error(error);
       Alert.alert(t('common.error'), t('maintenance.saveError'));
@@ -147,7 +163,17 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
       : segment === 'refills'
       ? refills.map(r => ({ kind: 'refill' as const, item: r }))
       : tasks.map(m => ({ kind: 'task' as const, item: m }));
-  const rows: Row[] = [{ kind: 'add' }, ...(records.length ? records : [{ kind: 'empty' as const }])];
+  const rows: Row[] = [
+    { kind: 'add' },
+    ...(records.length ? records : [{ kind: 'empty' as const }]),
+    ...(segment === 'maintenance'
+      ? [
+          { kind: 'historyHeader' as const },
+          { kind: 'addRecord' as const },
+          ...(history.length ? history.map(r => ({ kind: 'record' as const, item: r })) : [{ kind: 'historyEmpty' as const }]),
+        ]
+      : []),
+  ];
 
   const [sinceBefore, sinceAfter] = splitAround(t, 'home.since', 'time');
 
@@ -344,6 +370,58 @@ export default function GeneratorDetailScreen({ navigation, route }: Props) {
             {segment === 'sessions' ? t('workSession.emptyState') : segment === 'refills' ? t('refill.emptyState') : t('maintenance.emptyState')}
           </GtText>
         );
+      case 'historyHeader':
+        return (
+          <GtText variant="caption" weight="600" color={gt.textMuted} style={styles.historyHeader} accessibilityRole="header" testID="service-history-title">
+            {t('maintenance.historyTitle').toUpperCase()}
+          </GtText>
+        );
+      case 'addRecord':
+        return (
+          <Pressable
+            onPress={() => navigation.navigate('AddServiceRecord', { generatorId })}
+            accessibilityRole="button"
+            testID="detail-add-service-record"
+            style={({ pressed }) => [styles.addRow, { borderBottomColor: gt.rule }, pressed && { backgroundColor: gt.pressed }]}
+          >
+            <AppIcon name="add" size={18} color={gt.text} />
+            <GtText variant="rowTitle" color={gt.text}>
+              {t('maintenance.addRecordButton')}
+            </GtText>
+          </Pressable>
+        );
+      case 'historyEmpty':
+        return (
+          <GtText variant="meta" color={gt.textMuted} style={styles.empty}>
+            {t('maintenance.historyEmpty')}
+          </GtText>
+        );
+      case 'record': {
+        const r = row.item;
+        return (
+          <Pressable
+            onPress={() => navigation.navigate('AddServiceRecord', { generatorId, recordId: r.id })}
+            accessibilityRole="button"
+            testID={`service-record-${r.id}`}
+            style={({ pressed }) => [styles.recordRow, { borderBottomColor: gt.rule }, pressed && { backgroundColor: gt.pressed }]}
+          >
+            <View style={styles.flex}>
+              <GtText variant="rowTitle" numberOfLines={1}>
+                {r.title}
+              </GtText>
+              <GtText variant="caption" color={gt.textMuted} numberOfLines={1}>
+                {fmtShortDate(r.date, lang)} · {t('maintenance.atHours', { hours: fmtNumber(r.engineHours, lang) })}
+                {r.notes ? ` · ${r.notes}` : ''}
+              </GtText>
+            </View>
+            {r.cost != null && (
+              <GtText variant="rowTitle" mono>
+                {fmtNumber(r.cost, lang, 2)}
+              </GtText>
+            )}
+          </Pressable>
+        );
+      }
       case 'session': {
         const s = row.item;
         return (
@@ -546,6 +624,7 @@ const styles = StyleSheet.create({
   tab: { paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 14, borderBottomWidth: 1 },
   empty: { paddingVertical: 24, textAlign: 'center' },
+  historyHeader: { paddingTop: 28, paddingBottom: 4, letterSpacing: 0.6 },
   recordRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
   taskRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
   bar: { height: 4, marginTop: 8, flexDirection: 'row', alignItems: 'center' },

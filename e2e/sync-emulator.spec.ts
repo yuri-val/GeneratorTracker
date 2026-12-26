@@ -352,4 +352,59 @@ test.describe('Cloud sync against the Firebase emulators', () => {
     const newUid = await findUid(request, newEmail);
     await expect.poll(() => listGeneratorNames(request, newUid), { timeout: SYNC_TIMEOUT }).toContain('Kept Gen');
   });
+  test('3.4: service history and the hour meter sync both ways and follow a deleted generator', async ({ page, request }) => {
+    const email = uniqueEmail();
+    await page.goto('/');
+    await waitForEmptyHome(page);
+    await createGenerator(page, 'History Gen');
+    await openGenerator(page, 'History Gen');
+    await page.getByTestId('detail-edit-action').click();
+    await page.getByTestId('input-generator-meter').fill('120');
+    await page.getByTestId('save-generator').click();
+    await openDetailTab(page, 'Maintenance');
+    await page.getByTestId('detail-add-maintenance').click();
+    await page.getByTestId('input-maintenance-title').fill('Oil change');
+    await page.getByTestId('input-maintenance-hours').fill('50');
+    await page.getByTestId('save-maintenance').click();
+    await page.locator('[data-testid^="mark-serviced-"]').first().click();
+    await expect(page.locator('[data-testid^="service-record-"]')).toHaveCount(1);
+    await goBack(page);
+
+    // Push: the record and the offset reach the cloud
+    await signUp(page, email);
+    const uid = await findUid(request, email);
+    const id = await generatorIdByName(page, 'History Gen');
+    const records = `users/${uid}/generators/${id}/serviceRecords`;
+    await expect.poll(() => listDocIds(request, records), { timeout: SYNC_TIMEOUT }).toHaveLength(1);
+    const cloudGenerator = await getDoc(request, `users/${uid}/generators/${id}`);
+    expect(Number(cloudGenerator?.fields?.hoursOffset?.integerValue ?? cloudGenerator?.fields?.hoursOffset?.doubleValue)).toBe(120);
+    const [recordId] = await listDocIds(request, records);
+    const cloudRecord = await getDoc(request, `${records}/${recordId}`);
+    expect(cloudRecord?.fields?.title?.stringValue).toBe('Oil change');
+    expect(Number(cloudRecord?.fields?.engineHours?.integerValue ?? cloudRecord?.fields?.engineHours?.doubleValue)).toBe(120);
+
+    // Pull: a record written by another device appears in the history
+    await writeDoc(request, `${records}/h-remote`, {
+      id: { stringValue: 'h-remote' },
+      generatorId: { stringValue: id },
+      title: { stringValue: 'Spark plug from the other phone' },
+      date: { stringValue: '2026-11-01' },
+      engineHours: { doubleValue: 110 },
+      createdAt: { stringValue: '2026-11-01T10:00:00.000Z' },
+      lastModified: { stringValue: '2026-11-01T10:00:00.000Z' },
+      userId: { stringValue: uid },
+    });
+    await goToTab(page, 'Home');
+    await openGenerator(page, 'History Gen');
+    await openDetailTab(page, 'Maintenance');
+    await expect(visibleText(page, 'Spark plug from the other phone').first()).toBeVisible({ timeout: SYNC_TIMEOUT });
+
+    // Deleting the generator removes its history from the cloud too
+    await page.getByTestId('detail-delete-generator').click();
+    await page.getByTestId('confirm-delete').click();
+    await waitForEmptyHome(page);
+    await syncNow(page);
+    await expect.poll(() => getDoc(request, `users/${uid}/generators/${id}`), { timeout: SYNC_TIMEOUT }).toBeNull();
+    expect(await listDocIds(request, records)).toEqual([]);
+  });
 });

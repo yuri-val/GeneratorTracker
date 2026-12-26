@@ -12,6 +12,9 @@ name: iOS core flows
 - tapOn:
     id: input-generator-model
 - inputText: EU22i
+- tapOn:
+    id: input-generator-meter # 3.4: hour meter reading
+- inputText: "120"
 - tapOn: "Save"
 - assertVisible: ".*Maestro Gen.*"
 
@@ -19,6 +22,12 @@ name: iOS core flows
 - tapOn: ".*Maestro Gen.*"
 - tapOn:
     id: start-session
+# 3.4: the first Start asks for the notification permission once (system alert)
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
 - assertVisible:
     id: stop-session
 - tapOn:
@@ -34,9 +43,9 @@ name: iOS core flows
     text: "Refills \\(.*"
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    visible: "Add Refill"
+    visible: ".*Add Refill"
     timeout: 15000
-- tapOn: "Add Refill"
+- tapOn: ".*Add Refill"
 - tapOn:
     id: input-refill-amount
 - inputText: "4.5"
@@ -49,9 +58,9 @@ name: iOS core flows
     text: "Maintenance \\(.*"
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    visible: "Add Maintenance Task"
+    visible: ".*Add Maintenance Task"
     timeout: 15000
-- tapOn: "Add Maintenance Task"
+- tapOn: ".*Add Maintenance Task"
 - tapOn:
     id: input-maintenance-title
 - inputText: Oil change
@@ -60,6 +69,19 @@ name: iOS core flows
 - inputText: "100"
 - tapOn: "Save"
 - assertVisible: ".*Oil change.*"
+
+# 3.4: "Done" writes a history record; the snackbar opens it and a cost can be added
+- assertVisible: "Service history"
+- tapOn:
+    id: "mark-serviced-.*"
+- tapOn:
+    id: snackbar-action # "Details"
+- tapOn:
+    id: input-service-cost
+- inputText: "320"
+- tapOn: "Save"
+- assertVisible: ".*at 120.*"
+- assertVisible: ".*320.*"
 
 # Delete the generator via the "More" menu and the destructive alert
 - tapOn: "More"

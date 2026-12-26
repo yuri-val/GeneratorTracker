@@ -16,14 +16,28 @@ name: Android core flows
     commands:
       - tapOn: "Cancel"
 - inputText: Maestro Gen
+- scrollUntilVisible: # 3.4: hour meter reading
+    element:
+      id: input-generator-meter
+    direction: DOWN
+- tapOn:
+    id: input-generator-meter
+- inputText: "120"
 - tapOn:
     id: save-generator
 - assertVisible: ".*Maestro Gen.*"
 
 # Start, stop (no confirmation since 3.0), undo from the snackbar, stop again
-- tapOn: ".*Maestro Gen.*"
+- tapOn:
+    id: "home-open-.*" # the row itself; its text also covers the Start button
 - tapOn:
     id: start-session
+# 3.4: the first Start asks for the notification permission once (system alert)
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
 - assertVisible:
     id: stop-session
 - tapOn:
@@ -66,6 +80,20 @@ name: Android core flows
 - tapOn:
     id: save-maintenance
 - assertVisible: ".*Oil change.*"
+
+# 3.4: "Done" writes a history record; the snackbar opens it and a cost can be added
+- assertVisible: "Service history"
+- tapOn:
+    id: "mark-serviced-.*"
+- tapOn:
+    id: snackbar-action # "Details"
+- tapOn:
+    id: input-service-cost
+- inputText: "320"
+- tapOn:
+    id: save-service-record
+- assertVisible: ".*at 120.*"
+- assertVisible: ".*320.*"
 
 # Delete the generator (top app bar action -> Material alert dialog)
 - tapOn:

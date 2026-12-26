@@ -24,6 +24,13 @@ import {
   updateLocalData,
   detachFromAccount,
   clearTombstones,
+  getServiceRecords,
+  saveServiceRecord,
+  deleteServiceRecord,
+  onLocalDataChanged,
+  getReminderSettings,
+  saveReminderSettings,
+  DEFAULT_REMINDER_SETTINGS,
 } from '../storage';
 
 const OLD = '2026-06-01T00:00:00.000Z';
@@ -318,7 +325,7 @@ describe('queries', () => {
     await saveMaintenanceTask(makeTask());
 
     const data = await getLocalData();
-    expect(Object.keys(data).sort()).toEqual(['generators', 'maintenanceTasks', 'refills', 'workSessions']);
+    expect(Object.keys(data).sort()).toEqual(['generators', 'maintenanceTasks', 'refills', 'serviceRecords', 'workSessions']);
     expect(data.refills).toHaveLength(1);
     expect(data.maintenanceTasks).toHaveLength(1);
   });
@@ -337,5 +344,67 @@ describe('language preference', () => {
     expect(await getSavedLanguage()).toBeNull();
     await saveLanguage('uk');
     expect(await getSavedLanguage()).toBe('uk');
+  });
+});
+
+describe('service history, change listener and reminder settings (3.4)', () => {
+  const makeRecord = (overrides: Record<string, unknown> = {}) => ({
+    id: 'h1',
+    generatorId: 'g1',
+    taskId: 'm1',
+    title: 'Oil change',
+    date: '2026-06-29',
+    engineHours: 50,
+    createdAt: OLD,
+    lastModified: OLD,
+    syncStatus: 'synced' as const,
+    ...overrides,
+  });
+
+  it('stores service records pending, filters by generator and tombstones a deleted one', async () => {
+    await saveServiceRecord(makeRecord());
+    await saveServiceRecord(makeRecord({ id: 'h2', generatorId: 'g2' }));
+
+    const mine = await getServiceRecords('g1');
+    expect(mine.map(r => r.id)).toEqual(['h1']);
+    expect(mine[0].syncStatus).toBe('pending');
+
+    await deleteServiceRecord('h1');
+    expect(await getServiceRecords('g1')).toEqual([]);
+    expect(await getTombstones()).toMatchObject([{ key: 'serviceRecord:h1', generatorId: 'g1' }]);
+  });
+
+  it('deleting a generator removes its service records with one tombstone', async () => {
+    await saveGenerator(makeGenerator());
+    await saveServiceRecord(makeRecord());
+    await saveServiceRecord(makeRecord({ id: 'h2', generatorId: 'g2' }));
+
+    await deleteGenerator('g1');
+
+    expect((await getServiceRecords()).map(r => r.id)).toEqual(['h2']);
+    expect((await getTombstones()).map(t => t.key)).toEqual(['generator:g1']);
+  });
+
+  it('notifies listeners after a committed write only, until unsubscribed', async () => {
+    const listener = jest.fn();
+    const off = onLocalDataChanged(listener);
+
+    await updateLocalData(() => undefined);
+    expect(listener).not.toHaveBeenCalled();
+
+    await saveGenerator(makeGenerator());
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    off();
+    await saveGenerator(makeGenerator({ name: 'Other' }));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('reminder settings fall back to the defaults field by field', async () => {
+    expect(await getReminderSettings()).toEqual(DEFAULT_REMINDER_SETTINGS);
+    await saveReminderSettings({ maintenance: false, lowFuel: true, longRunHours: 4 });
+    expect(await getReminderSettings()).toEqual({ maintenance: false, lowFuel: true, longRunHours: 4 });
+    await AsyncStorage.setItem('@reminders', JSON.stringify({ longRunHours: 7, lowFuel: 'yes' }));
+    expect(await getReminderSettings()).toEqual(DEFAULT_REMINDER_SETTINGS);
   });
 });

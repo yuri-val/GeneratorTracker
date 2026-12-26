@@ -1,5 +1,5 @@
 import { applyRemoteChanges, MergeContext, RemoteChangeSet } from '../syncMerge';
-import { Generator, LocalData, WorkSession, Refill, Tombstone } from '../../models/types';
+import { Generator, LocalData, WorkSession, Refill, ServiceRecord, Tombstone } from '../../models/types';
 
 const T1 = '2026-06-01T00:00:00.000Z';
 const T2 = '2026-06-02T00:00:00.000Z';
@@ -57,6 +57,7 @@ const local = (data: Partial<LocalData> = {}): LocalData => ({
   workSessions: [],
   refills: [],
   maintenanceTasks: [],
+  serviceRecords: [],
   ...data,
 });
 
@@ -242,4 +243,50 @@ it('does not mutate its input', () => {
   const snapshot = JSON.stringify(input);
   applyRemoteChanges(input, [{ entityType: 'generator', upserts: [], removedIds: ['g1'] }], ctx());
   expect(JSON.stringify(input)).toBe(snapshot);
+});
+
+describe('service records (3.4)', () => {
+  const record = (id: string, generatorId: string, overrides: Partial<ServiceRecord> = {}): ServiceRecord => ({
+    id,
+    generatorId,
+    taskId: 'm1',
+    title: 'Oil change',
+    date: '2026-06-01',
+    engineHours: 50,
+    createdAt: T1,
+    lastModified: T1,
+    syncStatus: 'synced',
+    syncedAt: T1,
+    userId: 'u1',
+    ...overrides,
+  });
+
+  it('merges like any child: newer remote wins, missing confirmed records are pruned, orphans are dropped', () => {
+    const result = applyRemoteChanges(
+      local({
+        generators: [gen('g1')],
+        serviceRecords: [record('edited-remotely', 'g1'), record('deleted-remotely', 'g1'), record('new-local', 'g1', { syncStatus: 'pending', syncedAt: undefined, userId: undefined })],
+      }),
+      [
+        complete('generator', [remote(gen('g1'))]),
+        complete('serviceRecord', [
+          remote(record('edited-remotely', 'g1', { cost: 300, lastModified: T2 })),
+          remote(record('added-remotely', 'g1')),
+          remote(record('orphan', 'deleted-gen')),
+        ]),
+      ],
+      ctx()
+    );
+    expect(result.serviceRecords.map(r => r.id).sort()).toEqual(['added-remotely', 'edited-remotely', 'new-local']);
+    expect(result.serviceRecords.find(r => r.id === 'edited-remotely')).toMatchObject({ cost: 300, syncStatus: 'synced' });
+  });
+
+  it('follows its generator when the generator is removed remotely', () => {
+    const result = applyRemoteChanges(
+      local({ generators: [gen('g1'), gen('g2')], serviceRecords: [record('h1', 'g1'), record('h2', 'g2')] }),
+      [{ entityType: 'generator', upserts: [], removedIds: ['g1'] }],
+      ctx()
+    );
+    expect(result.serviceRecords.map(r => r.id)).toEqual(['h2']);
+  });
 });

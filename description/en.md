@@ -16,7 +16,7 @@ Generator Tracker: Run Hours
 Start a generator in one tap, see fuel left and never miss an oil change.
 ```
 
-## Full description (2199/4000 characters)
+## Full description (2487/4000 characters)
 
 ```text
 Generator Tracker is built around what you do during a power cut: start the generator in one tap, keep an eye on it and never miss maintenance — for one backup unit at home, a job site or a rental fleet.
@@ -37,7 +37,9 @@ Fuel left, estimated
 Maintenance on time
 • Oil, filters, spark plugs — intervals by engine hours, by days, or both
 • Each task shows how much of the interval is used; overdue work is flagged on the home screen with ▲
-• Mark a task as serviced with one tap
+• Mark a task as serviced with one tap — every service stays in the history with its date, engine hours, cost and a note
+• Reminders on your phone: service is due, fuel is running low, the generator has been running for a long time
+• Enter the reading of the generator's own hour meter — engine hours and service count from it
 
 Clear analytics
 • Run hours and fuel by month as bars split by generator colour — petrol and diesel are never summed together
@@ -57,6 +59,14 @@ Private by design
 • Open source (MIT) — anyone can check what the app does
 
 Available in English and Ukrainian. Also on iPhone and iPad.
+```
+
+## What's new in 3.4.0 (326/500 characters)
+
+```text
+• Service history: every completed service is kept with its date, engine hours, cost and a note. Add past services by hand.
+• Reminders: service is due, fuel is running low, the generator has been running for a long time. Switches in Settings.
+• Hour meter: enter the reading from the generator and engine hours count from it.
 ```
 
 ## What's new in 3.3.0 (130/500 characters)

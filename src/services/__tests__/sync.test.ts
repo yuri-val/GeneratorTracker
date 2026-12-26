@@ -104,6 +104,7 @@ const remoteData = (data: Partial<LocalData> = {}): LocalData => ({
   workSessions: [],
   refills: [],
   maintenanceTasks: [],
+  serviceRecords: [],
   ...data,
 });
 
@@ -277,7 +278,7 @@ describe('performInitialSync', () => {
     await performInitialSync('u1');
 
     expect(mocked.writeEntities).toHaveBeenCalled();
-    expect(onSnapshotMock).toHaveBeenCalledTimes(4);
+    expect(onSnapshotMock).toHaveBeenCalledTimes(5);
   });
 });
 
@@ -314,10 +315,11 @@ describe('realtime listeners', () => {
       'group-workSession',
       'group-refill',
       'group-maintenance',
+      'group-serviceRecord',
     ]);
 
     stopRealtimeListeners();
-    expect(unsubscribe).toHaveBeenCalledTimes(4);
+    expect(unsubscribe).toHaveBeenCalledTimes(5);
   });
 
   it('reconciles on the first server snapshot: removes what was deleted while offline', async () => {
